@@ -134,5 +134,16 @@ if __name__ == '__main__':
         fp = face_png(fac, T); sheet.paste(fp, (x, y), fp)
         dr.text((x + T // 2, y + T + 8), fac.capitalize(), fill=(240, 230, 210), font=f, anchor='mt')
     sheet.save(os.path.join(HERE, 'sheet.png'))
+    # 2D symbols for the Artistic look: colored silhouette with an ink outline and the face, plus a soft ground shadow.
+    # App loads this sheet before sprites.svg, so these a-* symbols replace the old critter art on the map and in emblems.
+    syms = []
+    for fac, col in COLORS.items():
+        d = 'M' + ' L'.join('%.1f %.1f' % p for p in outlines[fac][::2]) + ' Z'
+        face = face_svg(fac).split('>', 1)[1].rsplit('</svg>', 1)[0].replace(f'stroke-width="{STROKE}"', 'stroke-width="2.6"')
+        syms.append(f'<symbol id="a-{fac}" viewBox="16 6 68 92" preserveAspectRatio="xMidYMax meet" style="overflow:visible">'
+                    f'<ellipse cx="50" cy="95" rx="30" ry="4" fill="rgba(42,26,18,.3)"/>'
+                    f'<path d="{d}" fill="{col}" stroke="#2a1a12" stroke-width="3.2" stroke-linejoin="round"/>{face}</symbol>')
+    app = os.path.join(HERE, '..', '..', '..', 'app', 'src', 'assets', 'pieces', 'silhouettes.svg')
+    open(app, 'w').write('<svg xmlns="http://www.w3.org/2000/svg">' + ''.join(syms) + '</svg>')
     import json; json.dump({'viewbox': [VB_W, VB_H], 'colors': COLORS, 'outlines': outlines}, open(os.path.join(HERE, 'outlines.json'), 'w'))
     print('ok')
