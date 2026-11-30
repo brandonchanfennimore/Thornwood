@@ -1,12 +1,12 @@
-// Online rooms in Firestore. Each game is one document, games/<CODE>, in the same shape the original site uses,
-// so both versions share the database and the existing security rules. Players sign in anonymously.
+// Online rooms in Firestore. Each game is one document, games/<CODE>, guarded by firestore.rules.
+// Players sign in anonymously.
 import { initializeApp } from 'firebase/app';
 import { getAuth, signInAnonymously } from 'firebase/auth';
 import { doc, getFirestore, onSnapshot, runTransaction, setDoc, type Firestore } from 'firebase/firestore';
 import type { Action, Faction, Level, MapKey, State } from '../game/engine';
 type MapChoice = MapKey | 'random';
 
-// These values are meant to be public; the Firestore rules protect the data. Same project as web/firebase-config.js.
+// These values are meant to be public; the Firestore rules protect the data.
 const config = {
   apiKey: 'AIzaSyC6vOgd2U_cTK2mK7UVRjKywcEuzYUzra8',
   authDomain: 'project-82981751-842a-4664-852.firebaseapp.com',

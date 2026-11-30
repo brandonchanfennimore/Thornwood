@@ -1,7 +1,8 @@
-// The 3D style: a toy tabletop drawn with three.js, ported from the original site's 3D view. It follows the same game state
+// The 3D style: a toy tabletop drawn with three.js. It follows the same game state
 // as the 2D map, uses the current map's layout and season colors, and opens the same clearing popup. Loaded only when picked.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { E, MAP, type Faction, type MapDef } from '../game/engine';
 import { PALETTES, slotPos, tokenLayout } from '../game/board';
 import { myActions, useGame } from '../game/store';
@@ -11,9 +12,22 @@ import { INK_CLR, INK_GROUND, inkTrees } from '../game/ink';
 THREE.ColorManagement.enabled = false; // match the flat, saturated colors of the original 3D view
 
 const V3 = (x: number, y: number, h = 0) => new THREE.Vector3((x - 500) * 0.01, h, (y - 390) * 0.01);
-const FUR: Record<Faction, string> = { badger: '#5b544d', rabbit: '#efd36a', owl: '#d9692c', otter: '#8a5a38', fox: '#e07a3a', hedgehog: '#e9cfa4', frog: '#8fd16a', mole: '#4e3f4a' };
 const CLOAK: Record<Faction, string> = { badger: '#6e7c8c', rabbit: '#d9772b', owl: '#7a58a8', otter: '#2f7fb5', fox: '#c0392b', hedgehog: '#8d6e3f', frog: '#3f9a4a', mole: '#c2507f' };
-const EYE: Record<Faction, number> = { badger: .03, rabbit: .03, owl: .037, otter: .027, fox: .028, hedgehog: .027, frog: .034, mole: .018 };
+// Warrior pieces: one GLB per faction, built in Blender from art/recraft/pieces (silhouette extruded, face printed on
+// the front). Loaded once and cloned per piece; the paint uses the faction color, the front cap keeps its face texture.
+const PIECE_URLS = Object.fromEntries(Object.entries(import.meta.glob('../assets/pieces/*.glb', { eager: true, query: '?url', import: 'default' }))
+  .map(([k, v]) => [k.split('/').pop()!.replace('.glb', ''), v as string])) as Record<Faction, string>;
+let pieces: Promise<Record<Faction, THREE.Object3D>> | null = null;
+const loadPieces = () => pieces ||= Promise.all((Object.keys(PIECE_URLS) as Faction[]).map(f => new GLTFLoader().loadAsync(PIECE_URLS[f]).then(gl => {
+  gl.scene.traverse(o => {
+    const m = o as THREE.Mesh; if (!m.isMesh) return;
+    const old = m.material as THREE.MeshStandardMaterial;
+    if (old.map) old.map.colorSpace = THREE.NoColorSpace; // the scene runs without color management, like the other textures
+    m.material = old.map ? new THREE.MeshLambertMaterial({ map: old.map }) : new THREE.MeshLambertMaterial({ color: E.FACTIONS[f].color });
+    m.castShadow = true; m.receiveShadow = true;
+  });
+  return [f, gl.scene] as const;
+}))).then(Object.fromEntries) as Promise<Record<Faction, THREE.Object3D>>;
 const TER = { meadow: '#f2d98e', marsh: '#bcdcc8', grove: '#d3dc9c' };
 
 interface Scene3D {
@@ -113,42 +127,15 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
     sp.scale.set(h * .9 * (i % 2 ? -1 : 1), h, 1); sp.center.set(.5, 0); sp.position.set(s.v.x, 0, s.v.z); k.sprites.push(sp); board.add(sp);
     const d = new THREE.Mesh(disc, shade); d.rotation.x = -Math.PI / 2; d.scale.set(s.r * 1.1, s.r * .7, 1); d.position.set(s.v.x + .03, .003, s.v.z + .02); board.add(d);
   });
-  // critters and buildings, as storybook toys (toon shaded). Front faces the camera (+z).
+  // critters (wooden pieces) and buildings (storybook toys, toon shaded). Front faces the camera (+z).
   const sph = new THREE.SphereGeometry(1, 20, 14), cone = new THREE.ConeGeometry(1, 1, 16), cyl = new THREE.CylinderGeometry(1, 1, 1, 20), box = new THREE.BoxGeometry(1, 1, 1);
   const P3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const part = (g: THREE.Group, geo: THREE.BufferGeometry, color: string, pos: THREE.Vector3, scale: number[], rot?: number[]) => g.add(mesh(geo, color, pos, { toon: true, scale, rot }));
   const make: Scene3D['make'] = {
     critter(f) {
-      const g = new THREE.Group(), e = EYE[f];
-      g.add(mesh(new THREE.CylinderGeometry(.065, .11, .17, 24), CLOAK[f], P3(0, .085, 0), { toon: true }));
-      part(g, sph, FUR[f], P3(0, .225, 0), [.088, .088, .088]);
-      for (const s of [-1, 1]) { part(g, sph, '#fffaf0', P3(s * .036, .238, .068), [e, e, e]); part(g, sph, '#2a1a12', P3(s * .033, .243, .068 + e * .82), [e * .5, e * .5, e * .5]); }
-      if (f === 'badger') {
-        part(g, sph, '#fffaf0', P3(0, .262, .05), [.024, .05, .045]); part(g, sph, '#2a1a12', P3(0, .205, .088), [.016, .016, .016]);
-        for (const s of [-1, 1]) part(g, sph, FUR[f], P3(s * .062, .292, -.005), [.03, .03, .03]);
-      } else if (f === 'rabbit') {
-        part(g, sph, '#f2a9a0', P3(0, .205, .087), [.012, .012, .012]);
-        for (const s of [-1, 1]) { part(g, sph, FUR[f], P3(s * .035, .35, 0), [.026, .085, .016], [0, 0, -s * .17]); part(g, sph, '#f2a9a0', P3(s * .035, .35, .012), [.012, .065, .008], [0, 0, -s * .17]); }
-      } else if (f === 'owl') {
-        for (const s of [-1, 1]) part(g, cone, '#b8481f', P3(s * .055, .31, 0), [.028, .07, .028], [0, 0, -s * .44]);
-        part(g, cone, '#f2bf34', P3(0, .205, .09), [.018, .045, .018], [1.75, 0, 0]);
-      } else if (f === 'otter') {
-        part(g, sph, '#f1dcc0', P3(0, .2, .068), [.048, .032, .03]); part(g, sph, '#2a1a12', P3(0, .21, .096), [.014, .014, .014]);
-        for (const s of [-1, 1]) part(g, sph, FUR[f], P3(s * .066, .278, 0), [.024, .024, .024]);
-      } else if (f === 'fox') {
-        part(g, sph, '#fbeedd', P3(0, .2, .07), [.05, .03, .035]); part(g, sph, '#2a1a12', P3(0, .207, .103), [.013, .013, .013]);
-        for (const s of [-1, 1]) part(g, cone, FUR[f], P3(s * .05, .325, 0), [.03, .08, .022], [0, 0, -s * .3]);
-      } else if (f === 'hedgehog') {
-        part(g, sph, '#2a1a12', P3(0, .212, .09), [.014, .014, .014]);
-        for (let k = 0; k < 9; k++) { const a = -1.3 + k * .325; part(g, cone, '#4a3524', P3(Math.sin(a) * .07, .24 + Math.cos(a) * .07, -.035), [.026, .075, .026], [-.5, 0, -a]); }
-      } else if (f === 'frog') {
-        g.children.slice(-4).forEach(c => { c.position.y += .055; });
-        for (const s of [-1, 1]) part(g, sph, FUR[f], P3(s * .036, .292, .045), [.042, .042, .042]);
-        part(g, box, '#2a1a12', P3(0, .2, .083), [.07, .006, .01]);
-      } else if (f === 'mole') {
-        part(g, sph, '#f0a3b8', P3(0, .207, .09), [.03, .022, .024]);
-        part(g, sph, '#ffd84a', P3(0, .3, .055), [.02, .02, .02]); part(g, cyl, '#6b5a3a', P3(0, .3, .035), [.03, .012, .03], [Math.PI / 2, 0, 0]);
-      }
+      // wooden warrior piece (GLB); it pops in as soon as the models finish loading
+      const g = new THREE.Group();
+      loadPieces().then(p => { const c = p[f].clone(); c.scale.setScalar(.38); g.add(c); });
       return g;
     },
     building(f) {

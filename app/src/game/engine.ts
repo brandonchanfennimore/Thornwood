@@ -1,7 +1,7 @@
-// Typed bridge to the shared rules engine and AI in ../public. Those files register themselves on window
-// (they also run in Node for the old server and the balance simulations), so importing them for their side effect is enough.
-import '../../../public/engine.js';
-import '../../../public/ai.js';
+// Typed bridge to the rules engine and AI in ../rules. Those files register themselves on window,
+// so importing them for their side effect is enough.
+import '../rules/engine.js';
+import '../rules/ai.js';
 
 export type Faction = 'badger' | 'rabbit' | 'owl' | 'otter' | 'fox' | 'hedgehog' | 'frog' | 'mole';
 export type Terrain = 'meadow' | 'marsh' | 'grove';
