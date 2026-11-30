@@ -1,15 +1,13 @@
-// Ink-and-marker art (drawn with Recraft) for the Artistic and 3D looks: item icons, ground and clearing textures, and
-// side-on trees for each season. Simple keeps the flat vector art in sprites.svg.
+// Ink-and-marker art (drawn with Recraft) for the Artistic and 3D looks: item icons and the painted map boards.
+// Simple keeps the flat vector art in sprites.svg.
 import type { MapKey } from './engine';
 import silhouettes from '../assets/pieces/silhouettes.svg?raw';
 
 type Glob = Record<string, string>;
 const byName = (g: Glob) => Object.fromEntries(Object.entries(g).map(([k, v]) => [k.split('/').pop()!.replace('.webp', ''), v]));
 const icons = byName(import.meta.glob('../assets/ink/icons/*.webp', { eager: true, query: '?url', import: 'default' }));
-const trees = byName(import.meta.glob('../assets/ink/trees/*.webp', { eager: true, query: '?url', import: 'default' }));
-export const INK_GROUND = byName(import.meta.glob('../assets/ink/ground/*.webp', { eager: true, query: '?url', import: 'default' })) as Record<MapKey, string>;
-export const INK_CLR = byName(import.meta.glob('../assets/ink/clr/*.webp', { eager: true, query: '?url', import: 'default' })) as Record<'meadow' | 'marsh' | 'grove', string>;
-export const inkTrees = (k: MapKey) => Object.keys(trees).filter(n => n.startsWith(k + '-')).sort().map(n => trees[n]);
+// One painted board per map (art/recraft/map2/paint_maps.py), shared by the Artistic map and the 3D table.
+export const INK_BOARD = byName(import.meta.glob('../assets/ink/board/*.webp', { eager: true, query: '?url', import: 'default' })) as Record<MapKey, string>;
 
 // #ui-rough wobbles the edges of the parchment and wood UI (ui-art.css).
 // Critters (a-*) are the faction silhouettes from art/recraft/pieces (silhouettes.py writes assets/pieces/silhouettes.svg).

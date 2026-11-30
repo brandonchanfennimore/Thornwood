@@ -1,6 +1,6 @@
 // Static map art and piece layout, ported from the original artistic style.
 import { E, R, type Faction, type MapDef, type MapKey, type State } from './engine';
-import { INK_CLR, INK_GROUND, inkTrees } from './ink';
+import { INK_BOARD } from './ink';
 
 export const MAP_W = 1020, MAP_H = 790, MAP_X = -10, MAP_Y = -14;
 
@@ -59,15 +59,26 @@ function ruleMarks(m: MapDef): string {
 // The land runs well past the map edge, so panning never shows a hard border.
 // simple: the flat look. No inked outlines or hand-drawn wobble; paths and clearings get soft colored borders instead.
 const EDGE = { meadow: '#b9a35a', marsh: '#6fa392', grove: '#7fa35f' };
+const plate = (c: MapDef['regions'][number], fill: string) => {
+  const w = c.name.length * 9.5 + 44;
+  return `<g transform="translate(${c.x},${c.y + 84})"><rect x="${-w / 2}" y="-15" width="${w}" height="28" rx="7" fill="${fill}" stroke="${INK}" stroke-width="2"/>
+      <use href="#t-${c.terrain}" x="${-w / 2 + 5}" y="-10" width="19" height="19"/><text class="plate" x="12" y="5" text-anchor="middle">${c.name}</text></g>`;
+};
+// Artistic: the whole map is one painting (art/recraft/map2/paint_maps.py): forest with the clearings, trails and
+// river cut into it. It lies on a wooden table; only the name plates and special-clearing marks are drawn on top.
+function paintedSvg(m: MapDef): string {
+  const big = `x="-1500" y="-1500" width="${MAP_W + 3000}" height="${MAP_H + 3000}"`;
+  return `<rect ${big} fill="#5b4330"/><rect x="${MAP_X + 6}" y="${MAP_Y + 9}" width="${MAP_W}" height="${MAP_H}" fill="rgba(20,12,6,.45)"/>`
+    + `<image href="${INK_BOARD[m.key]}" x="${MAP_X}" y="${MAP_Y}" width="${MAP_W}" height="${MAP_H}" preserveAspectRatio="none"/>`
+    + m.regions.map(c => plate(c, PALETTES[m.key].plate)).join('') + ruleMarks(m);
+}
 export function terrainSvg(m: MapDef, simple = false): string {
-  const P = PALETTES[m.key], R = m.regions, pathOut = simple ? '#8a7350' : INK;
+  if (!simple) return paintedSvg(m);
+  const P = PALETTES[m.key], R = m.regions, pathOut = '#8a7350';
   const rand = rng(7331), ink = ` stroke="${INK}" stroke-width="2"`;
   const big = `x="-1500" y="-1500" width="${MAP_W + 3000}" height="${MAP_H + 3000}"`;
-  // Artistic: tiled ink ground and clearing textures. The ground sits outside the wobble filter, which only blurs a tile.
-  const art = simple ? '' : `<defs><pattern id="ink-ground" patternUnits="userSpaceOnUse" width="60" height="60"><image href="${INK_GROUND[m.key]}" width="60" height="60"/></pattern>${
-    (['meadow', 'marsh', 'grove'] as const).map(t => `<pattern id="ink-${t}" patternUnits="userSpaceOnUse" width="170" height="170"><image href="${INK_CLR[t]}" width="170" height="170"/></pattern>`).join('')}</defs><rect ${big} fill="${P.bg}"/><rect ${big} fill="url(#ink-ground)" opacity=".85"/>`;
-  let h = simple ? `<rect ${big} fill="${P.bg}"/>` : '';
-  if (simple) for (let i = 0; i < 160; i++) h += `<ellipse cx="${-600 + rand() * 2200}" cy="${-500 + rand() * 1800}" rx="${30 + rand() * 60}" ry="${20 + rand() * 40}" fill="${rand() < .5 ? P.blobs[0] : P.blobs[1]}" opacity=".6"/>`;
+  let h = `<rect ${big} fill="${P.bg}"/>`;
+  for (let i = 0; i < 160; i++) h += `<ellipse cx="${-600 + rand() * 2200}" cy="${-500 + rand() * 1800}" rx="${30 + rand() * 60}" ry="${20 + rand() * 40}" fill="${rand() < .5 ? P.blobs[0] : P.blobs[1]}" opacity=".6"/>`;
   // the river runs on past the board edge in the direction it enters and leaves
   const away = (edge: Pt, c: Pt) => { const dx = edge.x - c.x, dy = edge.y - c.y, L = Math.hypot(dx, dy) || 1; return { x: edge.x + dx / L * 600, y: edge.y + dy / L * 600 }; };
   const inC = R[m.riverIn.to], outC = R[m.riverOut.from];
@@ -81,7 +92,7 @@ export function terrainSvg(m: MapDef, simple = false): string {
     const x = gx + rand() * 22, y = gy + rand() * 22;
     if (R.some(c => Math.hypot(c.x - x, c.y - y) < 100)) continue;
     if (segs.some(([a, b, w]) => segDist(x, y, a.x, a.y, b.x, b.y) < w)) continue;
-    if (rand() < (simple ? .18 : .6)) continue; // ink trees are bigger, so fewer of them
+    if (rand() < .18) continue;
     trees.push({ x, y, r: 12 + rand() * 9, c: P.trees[Math.floor(rand() * 5)] });
   }
   trees.sort((a, b) => a.y - b.y);
@@ -92,22 +103,13 @@ export function terrainSvg(m: MapDef, simple = false): string {
   });
   riverPaths.forEach(([a, b], i) => { h += `<path d="${curve(a, b, (i % 2 ? 1 : -1) * 22)}" stroke="${P.riverOut}" stroke-width="32" fill="none" stroke-linecap="round"/>`; });
   riverPaths.forEach(([a, b], i) => { const d = curve(a, b, (i % 2 ? 1 : -1) * 22); h += `<path d="${d}" stroke="${P.riverIn}" stroke-width="27" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${P.riverHi}" stroke-width="2.5" stroke-dasharray="14 18" fill="none" stroke-linecap="round" opacity=".8"/>`; });
-  // Artistic: side-on ink trees standing on their spot, drawn after the wobble filter so the art stays crisp.
-  const inks = simple ? [] : inkTrees(m.key);
-  const stamps = trees.map((t, i) => {
-    const w = t.r * 2.9, x = t.x - w / 2 + (i % 3 - 1) * 2, flip = i % 2 ? ` transform="translate(${2 * t.x} 0) scale(-1 1)"` : '';
-    return `<ellipse cx="${t.x + 3}" cy="${t.y + t.r * .9}" rx="${t.r * .9}" ry="${t.r * .32}" fill="rgba(0,0,0,.25)"/><image href="${inks[i % inks.length]}" x="${x}" y="${t.y + t.r - w * 1.15}" width="${w}" height="${w * 1.15}" preserveAspectRatio="xMidYMax meet"${flip}/>`;
-  }).join('');
-  if (!simple) trees.length = 0;
   h += trees.map(t => P.pine
     // winter: snowy pines
     ? `<path d="M${t.x + 3} ${t.y - t.r * 1.1 + 5} L${t.x + t.r + 3} ${t.y + t.r * .8 + 5} L${t.x - t.r + 3} ${t.y + t.r * .8 + 5}Z" fill="rgba(40,60,70,.22)"/><path d="M${t.x} ${t.y - t.r * 1.2} L${t.x + t.r} ${t.y + t.r * .8} L${t.x - t.r} ${t.y + t.r * .8}Z" fill="${t.c}"${ink} stroke-linejoin="round"/><path d="M${t.x} ${t.y - t.r * 1.2} L${t.x + t.r * .45} ${t.y - t.r * .3} Q${t.x} ${t.y - t.r * .1} ${t.x - t.r * .45} ${t.y - t.r * .3}Z" fill="#fff"/>`
     : `<circle cx="${t.x + 3}" cy="${t.y + 5}" r="${t.r}" fill="rgba(0,0,0,.28)"/><circle cx="${t.x}" cy="${t.y}" r="${t.r}" fill="${t.c}"${ink}/><circle cx="${t.x - t.r / 3}" cy="${t.y - t.r / 3}" r="${t.r / 2.2}" fill="${P.treeHi}"/><path d="M${t.x + t.r * .1} ${t.y + t.r * .55} q${t.r * .3} -${t.r * .15} ${t.r * .5} -${t.r * .5}" stroke="${INK}" stroke-width="1.4" fill="none" stroke-linecap="round"/>`).join('');
   if (P.snow) for (let i = 0; i < 260; i++) h += `<circle cx="${-500 + rand() * 2000}" cy="${-400 + rand() * 1600}" r="${1 + rand() * 1.6}" fill="#fff" opacity=".9"/>`;
-  const pre = h; h = ''; // trees stand between the land and the clearings, so plates and clearings stay on top
   R.forEach(c => {
-    h += `<circle cx="${c.x + 3}" cy="${c.y + 6}" r="76" fill="rgba(0,0,0,.3)"/><circle cx="${c.x}" cy="${c.y}" r="74" fill="${simple ? EDGE[c.terrain] : INK}"/><circle cx="${c.x}" cy="${c.y}" r="71" fill="${P.fill[c.terrain]}"/>`;
-    if (!simple) h += `<circle cx="${c.x}" cy="${c.y}" r="71" fill="url(#ink-${c.terrain})" opacity=".6" style="mix-blend-mode:multiply"/>`;
+    h += `<circle cx="${c.x + 3}" cy="${c.y + 6}" r="76" fill="rgba(0,0,0,.3)"/><circle cx="${c.x}" cy="${c.y}" r="74" fill="${EDGE[c.terrain]}"/><circle cx="${c.x}" cy="${c.y}" r="71" fill="${P.fill[c.terrain]}"/>`;
     for (let k = 0; k < 16; k++) {
       const ang = rand() * Math.PI * 2; if (ang > 1.1 && ang < 2.05) continue;
       const rr = 57 + rand() * 8, x = c.x + Math.cos(ang) * rr, y = c.y + Math.sin(ang) * rr;
@@ -115,13 +117,10 @@ export function terrainSvg(m: MapDef, simple = false): string {
       if (c.terrain === 'marsh') h += rand() < .5 ? `<path d="M${x} ${y + 5} l0 -10 M${x + 3} ${y + 5} l1 -8" stroke="${INK}" stroke-width="1.6"/><ellipse cx="${x}" cy="${y - 6}" rx="1.4" ry="3" fill="#7a5a33"/>` : `<ellipse cx="${x}" cy="${y}" rx="6" ry="2.2" fill="none" stroke="${P.pond}" stroke-width="1.2"/>`;
       if (c.terrain === 'grove') h += `<circle cx="${x}" cy="${y}" r="${4 + rand() * 2}" fill="${P.bush}" stroke="${INK}" stroke-width="1"/>`;
     }
-    const w = c.name.length * 9.5 + 44;
-    h += `<g transform="translate(${c.x},${c.y + 84})"><rect x="${-w / 2}" y="-15" width="${w}" height="28" rx="7" fill="${P.plate}" stroke="${INK}" stroke-width="2"/>
-      <use href="#t-${c.terrain}" x="${-w / 2 + 5}" y="-10" width="19" height="19"/><text class="plate" x="12" y="5" text-anchor="middle">${c.name}</text></g>`;
+    h += plate(c, P.plate);
   });
   h += ruleMarks(m);
-  if (simple) return (pre + h).replace(/ stroke="#3b2418" stroke-width="[\d.]+"/g, '').replace(/<path d="M[^"]*q[^"]*" stroke="#3b2418"[^>]*\/>/g, '');
-  return `${art}<g filter="url(#rough)">${pre}</g>${stamps}<g filter="url(#rough)">${h}</g>`;
+  return h.replace(/ stroke="#3b2418" stroke-width="[\d.]+"/g, '').replace(/<path d="M[^"]*q[^"]*" stroke="#3b2418"[^>]*\/>/g, '');
 }
 
 export const PIECE_H: Record<Faction, number> = { badger: 32, rabbit: 36, owl: 33, otter: 31, fox: 34, hedgehog: 33, frog: 32, mole: 31 };
