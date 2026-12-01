@@ -93,6 +93,7 @@ button:focus-visible, .card:focus-visible, .clr:focus-visible { outline: 3px sol
 .feed-t:active { transform: none; }
 .feed-list { display: flex; flex-direction: column; gap: 5px; padding: 0 12px 10px; max-height: 190px; overflow: auto; }
 .feed-list > div { display: flex; gap: 6px; align-items: flex-start; }
+.emblem { overflow: visible; }
 .feed-list .emblem { flex: none; }
 
 /* bottom-right: turn */
@@ -111,7 +112,7 @@ button:focus-visible, .card:focus-visible, .clr:focus-visible { outline: 3px sol
 .card { position: absolute; bottom: 0; left: -66px; width: 132px; pointer-events: auto; border-radius: 12px; background: var(--parch); border: 2px solid var(--line); box-shadow: 3px 4px 0 var(--line); cursor: pointer; overflow: hidden; transform-origin: 50% 120%; }
 .card.dim .card-art, .card.dim .card-name, .card.dim .card-text { opacity: .55; }
 .card.up { box-shadow: 0 0 0 3px var(--gold), 4px 6px 0 var(--line); }
-.card-art { height: 58px; display: grid; place-items: center; position: relative; border-bottom: 2px solid var(--line); }
+.card-art { background: var(--bg); height: 58px; display: grid; place-items: center; position: relative; border-bottom: 2px solid var(--line); }
 .card-art .cart { width: 44px; height: 44px; }
 .card-art .gem { position: absolute; left: 6px; top: 6px; width: 20px; height: 20px; }
 .card-name { font: 800 15px var(--display); padding: 6px 8px 0; line-height: 1.1; }

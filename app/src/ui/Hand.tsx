@@ -21,13 +21,13 @@ export function Hand() {
         {hand.map((c, i) => {
           const ca = acts.filter(a => a.card === c.id), lifted = up === c.id, mid = (n - 1) / 2;
           return (
-            <motion.div key={c.id} className={`card${mine && !ca.length ? ' dim' : ''}${lifted ? ' up' : ''}`} tabIndex={0}
+            <motion.div key={c.id} className={`card${mine && !ca.length ? ' dim' : ''}${lifted ? ' up' : ''}`} tabIndex={0} style={{ '--bg': BG[c.terrain] } as React.CSSProperties}
               initial={{ y: 200, opacity: 0 }} exit={{ y: 200, opacity: 0 }}
               animate={{ rotate: lifted ? 0 : (i - mid) * spread, y: lifted ? -110 : Math.abs(i - mid) * 6, x: lifted ? 0 : (i - mid) * 96, opacity: 1, zIndex: lifted ? 50 : i }}
               whileHover={lifted ? undefined : { y: -36 }}
               transition={{ type: 'spring', stiffness: 380, damping: 30 }}
               onClick={() => setUp(lifted ? null : c.id)} onKeyDown={e => { if (e.key === 'Enter') setUp(lifted ? null : c.id); }}>
-              <div className="card-art" style={{ background: BG[c.terrain] }}>
+              <div className="card-art">
                 <svg className="gem"><use href={`#t-${c.terrain}`} width="100%" height="100%" /></svg>
                 <svg className="cart"><use href={`#c-${c.type}`} width="100%" height="100%" /></svg>
               </div>

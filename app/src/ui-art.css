@@ -53,7 +53,8 @@
 :root[data-style="art"] .chip { overflow: visible; }
 :root[data-style="art"] .chip-main { overflow: hidden; }
 :root[data-style="art"] .chip.cur::before { box-shadow: 0 0 0 3px var(--pc); }
-:root[data-style="art"] .chip-bar { left: 4px; bottom: 3px; height: 4px; border-radius: 2px; max-width: calc(100% - 8px); }
+:root[data-style="art"] .chip { padding-bottom: 14px; }
+:root[data-style="art"] .chip-bar { left: 10px; bottom: 7px; height: 4px; border-radius: 2px; max-width: calc(100% - 20px); }
 :root[data-style="art"] .chip-stats span, :root[data-style="art"] .cost { background: rgba(59, 36, 24, .09); }
 
 /* Buttons: plain ones are paper tags; primary ones are painted red signs; big ones get nails. */
@@ -84,7 +85,9 @@
 /* Cards: parchment with a torn edge and a dashed rule under the art. */
 :root[data-style="art"] .card { overflow: visible; }
 :root[data-style="art"] .card.up::before { box-shadow: 0 0 0 3px var(--gold); }
-:root[data-style="art"] .card-art { border-bottom: 2px dashed rgba(59, 36, 24, .45); margin: 0 6px; }
+:root[data-style="art"] .card-art { border-bottom: 2px dashed rgba(59, 36, 24, .45); background: none; }
+/* The terrain band is painted into the card's own paper skin, so the same rough outline clips it edge to edge. */
+:root[data-style="art"] .card::before { --skin: var(--bg) top / 100% 60px no-repeat, var(--paper); }
 :root[data-style="art"] .card-name { font-size: 16px; }
 :root[data-style="art"] .card-text { color: #4d3b28; font-size: 12px; }
 
