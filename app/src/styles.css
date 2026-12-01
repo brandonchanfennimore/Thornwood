@@ -67,7 +67,8 @@ button:focus-visible, .card:focus-visible, .clr:focus-visible { outline: 3px sol
 .hud { position: fixed; top: 10px; left: 12px; right: 12px; display: flex; gap: 10px; align-items: flex-start; pointer-events: none; }
 .hud > * { pointer-events: auto; }
 .brand { font: 800 20px var(--display); color: var(--accent); background: var(--panel); flex: none; }
-.brand:has(.logo) { padding: 2px 8px; }
+.brand:has(.logo) { padding: 0; background: none; border: 0; box-shadow: none; }
+:root[data-style="art"] .brand:has(.logo)::before { content: none; }
 .brand .logo { display: block; height: 46px; width: auto; }
 .chips { display: flex; gap: 8px; flex: 1; justify-content: center; min-width: 0; }
 .chip { position: relative; flex: 0 1 250px; display: flex; align-items: center; gap: 8px; padding: 6px 12px 9px 8px; background: var(--panel); border: 2px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); min-width: 0; overflow: hidden; transition: transform .2s; }
