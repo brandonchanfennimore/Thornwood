@@ -22,7 +22,7 @@ function resources(st: State, p: Player): React.ReactNode[] {
 }
 
 export function Hud() {
-  const game = useGame(s => s.game)!, quit = useGame(s => s.quit), setGuide = useGame(s => s.setGuide);
+  const game = useGame(s => s.game)!, quit = useGame(s => s.quit), setGuide = useGame(s => s.setGuide), mode = useGame(s => s.mode);
   return (
     <div className="hud">
       <button className="brand" onClick={() => { if (confirm('Leave this game?')) quit(); }} title="Leave game"><Logo /></button>
@@ -48,8 +48,11 @@ export function Hud() {
       </div>
       <div className="hud-r">
         <div className="season" title={`${MAP.name}: ${MAP.ruleText}`}>Round {game.round}<small>{E.season(game)} season</small><small className="map-name">{MAP.name}</small></div>
-        <Speed />
-        <LookSwitch />
+        <button className="help" aria-label="Settings" title="Settings" popoverTarget="settings">⚙</button>
+        <div id="settings" popover="auto" className="popup settings">
+          {mode === 'solo' && <><h3>AI speed</h3><Speed /></>}
+          <h3>Style</h3><LookSwitch />
+        </div>
         <button className="help" aria-label="How to play" title="How to play" onClick={() => setGuide(true)}>?</button>
       </div>
     </div>
