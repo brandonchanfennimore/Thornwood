@@ -15,7 +15,7 @@ export function Hand() {
   const acts = myActions(game, me), mine = isMyTurn(game, me);
   const n = hand.length, spread = Math.min(5, 24 / Math.max(1, n));
   return (
-    <div className="hand" onPointerLeave={() => setUp(null)}>
+    <div className="hand">
       {game.phase === 'discard' && mine && <div className="hand-note">Too many cards: discard down to {E.handLimit(me!)}.</div>}
       <AnimatePresence>
         {hand.map((c, i) => {
