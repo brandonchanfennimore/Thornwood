@@ -37,7 +37,7 @@ const loadPieces = () => pieces ||= Promise.all((Object.keys(PIECE_URLS) as Fact
 interface Scene3D {
   board: THREE.Group; rings: THREE.Mesh[]; ringOn: { on: boolean; dest: boolean; sel: boolean }[];
   pieces: Map<string, { obj: THREE.Object3D; t0: number; size: number; dying?: boolean }>;
-  make: { critter(f: Faction): THREE.Group; building(f: Faction): THREE.Group; flag(f: Faction): THREE.Group; count(n: number): THREE.Sprite };
+  make: { critter(f: Faction): THREE.Group; building(f: Faction): THREE.Group; flag(f: Faction): THREE.Group; count(n: number): THREE.Group };
   project(r: number): DOMRect;
 }
 
@@ -120,7 +120,7 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
       return g;
     },
     flag(f) { const g = new THREE.Group(); part(g, cyl, '#3a2f1c', P3(0, .2, 0), [.012, .4, .012]); part(g, box, E.FACTIONS[f].color, P3(.1, .34, 0), [.2, .12, .01]); return g; },
-    count(n) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: label('×' + n, 128, 64, '800 44px Grandstander, sans-serif', '#2a1a12', '#fff6e3') })); s.scale.set(.26, .13, 1); return s; },
+    count(n) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: label('×' + n, 128, 64, '800 44px Grandstander, sans-serif', '#2a1a12', '#fff6e3') })); s.scale.set(.26, .13, 1); const g = new THREE.Group(); g.add(s); return g; }, // grouped: the pop-in animation sets the group's scale, not the sprite's aspect
   };
   // input: drag to pan, wheel to zoom, click a clearing
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
@@ -204,7 +204,7 @@ export default function Board3D() {
       for (const t of toks) {
         const at = spots.get(t.key)!;
         want.set(t.key, { make: () => s.make.critter(t.f), pos: at, size: 1 });
-        if (t.extra) want.set(`n-${t.key}-${t.extra}`, { make: () => s.make.count(t.extra), pos: at.clone().add(new THREE.Vector3(0, .5, 0)), size: 1.2 });
+        if (t.extra) want.set(`n-${t.key}-${t.extra}`, { make: () => s.make.count(t.extra), pos: at.clone().add(new THREE.Vector3(0, .5, 0)), size: 1 });
       }
       const rl = E.ruler(game, r); if (rl) want.set(`f-${r}-${rl}`, { make: () => s.make.flag(rl), pos: V3(c.x + 56, c.y - 62, 0), size: 1 });
     });
@@ -213,7 +213,7 @@ export default function Board3D() {
       const p = s.pieces.get(k);
       if (p && !p.dying) { p.obj.position.copy(w.pos); continue; }
       if (p) s.board.remove(p.obj);
-      const obj = w.make(); obj.position.copy(w.pos); obj.rotation.y = k.startsWith('b-') ? (k.length * 7 % 5 - 2) * .06 : 0; // pieces stay square so their spacing holds obj.scale.setScalar(.001);
+      const obj = w.make(); obj.position.copy(w.pos); obj.rotation.y = k.startsWith('b-') ? (k.length * 7 % 5 - 2) * .06 : 0; obj.scale.setScalar(.001); // pieces stay square so their spacing holds
       s.board.add(obj); s.pieces.set(k, { obj, t0: now, size: w.size });
     }
   });
