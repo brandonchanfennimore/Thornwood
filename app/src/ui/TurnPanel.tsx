@@ -18,7 +18,7 @@ export function TurnPanel() {
     const w = game.players.find(x => x.faction === game.winner)!;
     return (
       <div className="turn">
-        <div className="turn-who"><Emblem f={w.faction} size={44} /><div><b>{w.faction === me ? 'You win!' : `${w.name} wins`}</b><small>{E.FACTIONS[w.faction].name} · {w.renown} renown</small></div></div>
+        <div className="turn-who"><Emblem f={w.faction} size={44} /><div><b>{w.faction === me ? 'You win!' : `${w.name} wins`}</b><small>{E.FACTIONS[w.faction].name} · {w.renown} victory points</small></div></div>
         {mode === 'online'
           ? host ? <button className="primary big" onClick={() => editRoom(g => Object.assign(g, { status: 'lobby', state: null, last: null }))}>Back to lobby</button> : null
           : <button className="primary big" onClick={() => start(me!, game.players.length, level)}>Play again</button>}

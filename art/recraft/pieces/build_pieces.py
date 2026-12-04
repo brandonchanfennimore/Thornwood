@@ -2,12 +2,16 @@
 # each outline is extruded into a chunky wooden piece with rounded edges, the face is printed on the front cap,
 # each piece is exported as GLB, and a preview of all eight is rendered.
 # Run: /Applications/Blender.app/Contents/MacOS/Blender -b -P build_pieces.py
+# Low-poly variant (same pieces, faceted: simplified outline, one-step chamfer, flat shading) into glb-low/:
+#   LOW=1 /Applications/Blender.app/Contents/MacOS/Blender -b -P build_pieces.py
 import bpy, bmesh, json, math, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 data = json.load(open(os.path.join(HERE, 'outlines.json')))
 BASE, K = 94, 0.01           # svg y of the base line; svg units -> metres (a piece is about 0.7 tall)
 DEPTH, BEVEL = 0.11, 0.035   # half thickness and edge rounding
+LOW = os.environ.get('LOW') == '1'
+LOW_TOL = 1.4                # low-poly: outline points may move up to this many svg units
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -29,10 +33,19 @@ def paint(name, color, image=None):
     nt.links.new(noise.outputs['Fac'], bump.inputs['Height']); nt.links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
     return m
 
+def simplify(pts, tol):  # Ramer-Douglas-Peucker on a closed outline: keeps the corners, drops the points between them
+    def rdp(seg):
+        (ax, ay), (bx, by) = seg[0], seg[-1]; L = math.hypot(bx - ax, by - ay) or 1e-9
+        d = [abs((bx - ax) * (ay - y) - (ax - x) * (by - ay)) / L for x, y in seg[1:-1]]
+        if not d or max(d) <= tol: return [seg[0], seg[-1]]
+        i = d.index(max(d)) + 1; return rdp(seg[:i + 1])[:-1] + rdp(seg[i:])
+    far = max(range(len(pts)), key=lambda i: (pts[i][0] - pts[0][0]) ** 2 + (pts[i][1] - pts[0][1]) ** 2)
+    return rdp(pts[:far + 1])[:-1] + rdp(pts[far:] + [pts[0]])[:-1]
+
 def piece(fac):
-    pts = data['outlines'][fac][::3]
+    pts = simplify(data['outlines'][fac], LOW_TOL) if LOW else data['outlines'][fac][::3]
     cu = bpy.data.curves.new(fac, 'CURVE'); cu.dimensions = '2D'; cu.fill_mode = 'BOTH'
-    cu.extrude = DEPTH; cu.bevel_depth = BEVEL; cu.bevel_resolution = 3; cu.offset = -BEVEL * 0.6
+    cu.extrude = DEPTH; cu.bevel_depth = BEVEL; cu.bevel_resolution = 0 if LOW else 3; cu.offset = -BEVEL * 0.6
     sp = cu.splines.new('POLY'); sp.points.add(len(pts) - 1); sp.use_cyclic_u = True
     for p, (x, y) in zip(sp.points, pts): p.co = ((x - 50) * K, (BASE - y) * K, 0, 1)
     ob = bpy.data.objects.new(fac, cu); scene.collection.objects.link(ob)
@@ -44,7 +57,7 @@ def piece(fac):
     me.materials.append(paint(fac + '-face', None, os.path.join(HERE, fac + '-front.png')))
     bm = bmesh.new(); bm.from_mesh(me); uv = bm.loops.layers.uv.active or bm.loops.layers.uv.new('UVMap')
     for f in bm.faces:
-        f.smooth = abs(f.normal.z) < 0.999   # flat caps stay flat-shaded; the rounded rim is smooth
+        f.smooth = not LOW and abs(f.normal.z) < 0.999   # flat caps stay flat-shaded; the rounded rim is smooth (low-poly: all flat)
         f.material_index = 1 if f.normal.z > 0.92 else 0
         for l in f.loops: l[uv].uv = (l.vert.co.x / (K * 100) + 0.5, l.vert.co.y / (K * 100) + (100 - BASE) / 100)
     bm.to_mesh(me); bm.free()
@@ -55,11 +68,12 @@ def piece(fac):
 
 pieces = [piece(f) for f in data['colors']]
 
-out = os.path.join(HERE, 'glb'); os.makedirs(out, exist_ok=True)
+out = os.path.join(HERE, 'glb-low' if LOW else 'glb'); os.makedirs(out, exist_ok=True)
 for ob in pieces:
     bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(out, ob.name + '.glb'), use_selection=True, export_format='GLB', export_yup=True, export_image_format='JPEG', export_jpeg_quality=85)
 
+if LOW: print('done'); raise SystemExit
 # preview: the eight pieces in a loose arc on the autumn ground
 for i, ob in enumerate(pieces):
     a = math.radians(-50 + i * (100 / 7)); r = 3.2

@@ -7,6 +7,7 @@
   // Each map has its own clearings, paths, river, starting clearings and one special rule.
   // river: the clearing-to-clearing river paths; riverIn / riverOut: where the river enters and leaves the board (for drawing).
   const R = (name, terrain, slots, x, y) => ({ name, terrain, slots, x, y });
+  const BIG_FRAME = { x: -280, y: -192, w: 1560, h: 1160 };
   const MAPS = {
     autumn: {
       name: 'Autumn Thornwood', rule: null, ruleText: 'The classic map. No special rule.',
@@ -21,7 +22,7 @@
       starts: { badger: 0, rabbit: 3, owl: 8, otter: 12, fox: 2, hedgehog: 4, frog: 10, mole: 9 }, rabbit2: 7,
     },
     spring: {
-      name: 'Blossom Vale', rule: 'blossom', ruleText: 'Blossoms: in meadow season, gain 2 renown at the end of your turn for each blossoming clearing you rule.',
+      name: 'Blossom Vale', rule: 'blossom', ruleText: 'Blossoms: in meadow season, gain 2 victory points at the end of your turn for each blossoming clearing you rule.',
       regions: [
         R('Dewmeadow', 'meadow', 2, 150, 100), R('Primrose Hill', 'grove', 1, 420, 90), R('Larkspur Rise', 'meadow', 2, 680, 100), R('Cherry Orchard', 'grove', 2, 885, 250),
         R('Frogspawn Pool', 'marsh', 2, 115, 318), R('Bluebell Hollow', 'grove', 1, 365, 290), R('Catkin Ford', 'marsh', 2, 625, 300), R('Cowslip Green', 'meadow', 1, 890, 450),
@@ -59,11 +60,65 @@
       starts: { badger: 0, rabbit: 12, owl: 10, otter: 2, fox: 6, hedgehog: 7, frog: 11, mole: 1 }, rabbit2: 3,
       dens: [4, 9],
     },
-    // The big map, for 5–8 players. Its frame is larger than the 1020×790 of the others but shares their centre
-    // (500, 388), so boards and the 3D table only scale. Two decks and 14 rounds keep 8-player games moving.
+    // ---- big maps, for 5–8 players: a 1560×1160 frame around the same centre, two decks, 14 rounds ----
+    bigautumn: {
+      name: 'The Thornwood Wilds', rule: null, ruleText: 'For 5–8 players. The classic autumn wood, grown wide. No special rule.',
+      frame: BIG_FRAME, players: [5, 8], decks: 2, rounds: 14, seatBonus: true,
+      regions: [
+        R('Wychwood', 'grove', 2, -140, -100), R('Chestnut Lea', 'meadow', 2, 155, -100), R('Ashdown', 'meadow', 2, 475, -100), R('Harrow Field', 'meadow', 1, 825, -100), R('Fernbrake', 'grove', 2, 1140, -95), R('Mudlark Pool', 'marsh', 2, -180, 185),
+        R('Quince Mead', 'meadow', 2, 85, 290), R('Copperbeech', 'grove', 1, 320, 120), R('Sloe Bank', 'marsh', 1, 620, 125), R('Bramblegate', 'grove', 2, 900, 185), R('Crabapple Green', 'meadow', 1, 1180, 230), R('Russet Marsh', 'marsh', 2, -165, 485),
+        R('Tawny Fen', 'marsh', 2, 360, 380), R('Conker Hill', 'meadow', 2, 645, 400), R('Hazel Ford', 'marsh', 2, 915, 480), R('Leafmould Dell', 'grove', 2, 125, 575), R('Hollybrook', 'marsh', 2, 410, 640), R('Rusthollow', 'grove', 2, 705, 675),
+        R('Rookery', 'grove', 2, 1180, 530), R('Bonfire Hill', 'meadow', 2, -90, 780), R('Gorse Common', 'meadow', 2, 210, 865), R('Emberleaf', 'grove', 2, 520, 880), R('Reedmere', 'marsh', 1, 900, 880), R('Mossy Bottom', 'marsh', 2, 1180, 825),
+      ],
+      edges: [[0, 1], [0, 5], [1, 2], [1, 6], [1, 7], [2, 3], [2, 7], [2, 8], [3, 4], [3, 8], [3, 9], [4, 9], [4, 10], [5, 6], [5, 11], [6, 7], [6, 11], [6, 12], [6, 15], [7, 8], [7, 12], [8, 9], [8, 12], [8, 13], [9, 10], [9, 13], [9, 14], [10, 14], [10, 18], [11, 15], [11, 19], [12, 13], [12, 15], [12, 16], [13, 14], [13, 16], [13, 17], [14, 17], [14, 18], [14, 22], [15, 16], [15, 19], [15, 20], [16, 17], [16, 20], [16, 21], [17, 21], [17, 22], [18, 23], [19, 20], [20, 21], [21, 22], [22, 23]],
+      river: [[5, 6], [6, 12], [12, 13], [13, 14], [14, 18]], riverIn: { x: -338, y: 122, to: 5 }, riverOut: { from: 18, x: 1347, y: 562 },
+      starts: { badger: 2, rabbit: 23, owl: 6, otter: 0, fox: 14, hedgehog: 19, frog: 21, mole: 4 }, rabbit2: 5,
+    },
+    bigspring: {
+      name: 'The Blossom Reaches', rule: 'blossom', ruleText: 'For 5–8 players. Blossoms: in meadow season, gain 2 victory points at the end of your turn for each blossoming clearing you rule.',
+      frame: BIG_FRAME, players: [5, 8], decks: 2, rounds: 14, seatBonus: true, blossoms: [10,  6,  14,  22],
+      regions: [
+        R('Sapling Dell', 'grove', 2, -180, -100), R('Violet Glade', 'grove', 2, 95, -100), R('Lambkin Down', 'meadow', 2, 380, -100), R('Clover Mead', 'meadow', 2, 665, -65), R('Catkin Copse', 'grove', 2, 930, 10), R('Primula Field', 'meadow', 2, 1180, -100),
+        R('Skylark Rise', 'meadow', 2, -70, 160), R('Kingcup Ford', 'marsh', 1, 220, 145), R('Puddle End', 'marsh', 2, 490, 165), R('Frogspawn Pool', 'marsh', 2, 865, 285), R('Bluebell Bank', 'meadow', 2, 1155, 210), R('Rainbrook', 'marsh', 2, -180, 420),
+        R('Budding Wood', 'grove', 2, 110, 400), R('Buttercup Hill', 'meadow', 1, 605, 400), R('Cowslip Green', 'meadow', 2, -15, 650), R('Marigold Fen', 'marsh', 1, 300, 620), R('Hawthorn Hollow', 'grove', 1, 595, 665), R('Willowmere', 'marsh', 2, 885, 580),
+        R('Nesting Wood', 'grove', 2, 1175, 510), R('Cherrybloom', 'grove', 2, -180, 880), R('Wren Thicket', 'grove', 1, 140, 880), R('Dewpond', 'marsh', 2, 430, 880), R('Daisy Lea', 'meadow', 2, 775, 880), R('Tadpole Mere', 'marsh', 2, 1065, 825),
+      ],
+      edges: [[0, 1], [0, 6], [1, 2], [1, 6], [1, 7], [2, 3], [2, 7], [2, 8], [3, 4], [3, 8], [4, 5], [4, 9], [4, 10], [5, 10], [6, 7], [6, 11], [6, 12], [7, 8], [7, 12], [8, 13], [9, 10], [9, 13], [9, 17], [9, 18], [10, 18], [11, 12], [11, 14], [12, 14], [12, 15], [13, 15], [13, 16], [13, 17], [14, 15], [14, 19], [14, 20], [15, 16], [15, 20], [15, 21], [16, 17], [16, 21], [16, 22], [17, 18], [17, 22], [17, 23], [18, 23], [19, 20], [20, 21], [21, 22], [22, 23]],
+      river: [[11, 12], [12, 15], [15, 13], [13, 9], [9, 18]], riverIn: { x: -350, y: 432, to: 11 }, riverOut: { from: 18, x: 1313, y: 610 },
+      starts: { badger: 23, rabbit: 5, owl: 21, otter: 11, fox: 8, hedgehog: 19, frog: 0, mole: 9 }, rabbit2: 18,
+    },
+    bigsummer: {
+      name: 'The Sunfire Plains', rule: 'fair', ruleText: 'For 5–8 players. Summer Fair: whoever rules the Fairground draws 1 extra card at the end of their turn.',
+      frame: BIG_FRAME, players: [5, 8], decks: 2, rounds: 14, seatBonus: true, fair: 16,
+      regions: [
+        R('Minnow Brook', 'marsh', 2, -180, 35), R('Midge Marsh', 'marsh', 2, 75, -100), R('Dragonfly Pool', 'marsh', 1, 345, 5), R('Heron Shallows', 'marsh', 2, 615, -100), R('Lime Grove', 'grove', 2, 895, -90), R('Dappled Dell', 'grove', 2, 1180, -100),
+        R('Golden Mead', 'meadow', 1, 120, 190), R('Shadewood', 'grove', 2, 585, 185), R('Thistle Green', 'meadow', 2, 875, 205), R('Poppy Rise', 'meadow', 2, 1180, 155), R('Lotus Mere', 'marsh', 2, -180, 325), R('Elmshade', 'grove', 2, 75, 480),
+        R('Warmwater', 'marsh', 2, 365, 360), R('Cicada Wood', 'grove', 2, 1090, 390), R('Shallow Ford', 'marsh', 1, -180, 615), R('Honeysuckle Copse', 'grove', 2, 310, 635), R('Sunbake Down', 'meadow', 2, 580, 585), R('Sandbar Fen', 'marsh', 1, 845, 505),
+        R('Harebell Hill', 'meadow', 2, 1180, 630), R('Mulberry Thicket', 'grove', 2, -85, 880), R('Cornflower Lea', 'meadow', 1, 205, 880), R('Bee Bank', 'meadow', 2, 565, 880), R('Larch Hollow', 'grove', 2, 855, 805), R('Haymaker Field', 'meadow', 2, 1140, 880),
+      ],
+      edges: [[0, 1], [0, 6], [0, 10], [1, 2], [1, 6], [2, 3], [2, 6], [2, 7], [2, 12], [3, 4], [3, 7], [3, 8], [4, 5], [4, 8], [4, 9], [5, 9], [6, 10], [6, 11], [6, 12], [7, 8], [7, 12], [7, 16], [7, 17], [8, 9], [8, 13], [8, 17], [9, 13], [10, 11], [10, 14], [11, 12], [11, 14], [11, 15], [12, 15], [12, 16], [13, 17], [13, 18], [14, 19], [15, 16], [15, 20], [15, 21], [16, 17], [16, 21], [16, 22], [17, 18], [17, 22], [18, 22], [18, 23], [19, 20], [20, 21], [21, 22], [22, 23]],
+      river: [[10, 6], [6, 2], [2, 7], [7, 17], [17, 18]], riverIn: { x: -335, y: 395, to: 10 }, riverOut: { from: 18, x: 1339, y: 689 },
+      starts: { badger: 3, rabbit: 1, owl: 13, otter: 10, fox: 21, hedgehog: 5, frog: 23, mole: 19 }, rabbit2: 12,
+    },
+    bigwinter: {
+      name: 'The Frostfell Wilds', rule: 'dens', ruleText: 'For 5–8 players. Snug dens: no battles can happen in the four den clearings.',
+      frame: BIG_FRAME, players: [5, 8], decks: 2, rounds: 14, seatBonus: true, dens: [6,  15,  14,  1],
+      regions: [
+        R('Coldspring', 'marsh', 2, -180, -100), R('Snowfield', 'meadow', 2, 110, -100), R('Wintermere', 'marsh', 2, 380, 5), R('Yule Copse', 'grove', 2, 645, -100), R('Iceford', 'marsh', 2, 930, -55), R('Icicle Rise', 'meadow', 2, 1180, 85),
+        R('Frostmarsh', 'marsh', 2, -180, 170), R('Frozen Mere', 'marsh', 2, 160, 190), R('Slush Fen', 'marsh', 2, 440, 295), R('Drift Common', 'meadow', 1, 690, 170), R('Glassbrook', 'marsh', 2, 955, 270), R('Sledge Hill', 'meadow', 2, -30, 390),
+        R('Ivywood', 'grove', 2, 225, 485), R('Fir Thicket', 'grove', 1, 705, 460), R('Owlsnow Wood', 'grove', 2, 1180, 440), R('Spruce Hollow', 'grove', 2, -180, 605), R('Hoarfrost Down', 'meadow', 2, 470, 625), R('Skating Pool', 'marsh', 1, 955, 605),
+        R('Juniper Glade', 'grove', 2, -180, 880), R('Holly Dell', 'grove', 1, 75, 735), R('Whiteacre', 'meadow', 2, 315, 880), R('Pinehold', 'grove', 1, 605, 880), R('Ptarmigan Lea', 'meadow', 2, 890, 880), R('Rime Green', 'meadow', 2, 1180, 840),
+      ],
+      edges: [[0, 1], [0, 6], [1, 2], [1, 6], [1, 7], [2, 3], [2, 7], [2, 8], [2, 9], [3, 4], [3, 9], [4, 5], [4, 9], [4, 10], [5, 10], [5, 14], [6, 7], [6, 11], [7, 8], [7, 11], [7, 12], [8, 9], [8, 12], [8, 13], [8, 16], [9, 10], [9, 13], [10, 13], [10, 14], [10, 17], [11, 12], [11, 15], [11, 19], [12, 16], [12, 19], [12, 20], [13, 16], [13, 17], [14, 17], [14, 23], [15, 18], [15, 19], [16, 20], [16, 21], [17, 22], [17, 23], [18, 19], [19, 20], [20, 21], [21, 22], [22, 23]],
+      river: [[6, 1], [1, 2], [2, 9], [9, 10], [10, 14]], riverIn: { x: -304, y: 286, to: 6 }, riverOut: { from: 14, x: 1316, y: 542 },
+      starts: { badger: 11, rabbit: 8, owl: 0, otter: 5, fox: 3, hedgehog: 20, frog: 22, mole: 18 }, rabbit2: 23,
+    },
+    // The Great Wood: all four seasons, one per corner (corners: top-left, top-right, bottom-right, bottom-left),
+    // each keeping its season's rule, with the Elder Oak in the middle.
     great: {
-      name: 'The Great Wood', rule: 'oak', ruleText: 'For 5–8 players. Elder Oak: whoever rules it gains 1 renown at the end of their turn. Later seats start with bonus renown.',
-      frame: { x: -280, y: -192, w: 1560, h: 1160 }, players: [5, 8], decks: 2, rounds: 14, oak: 13, seatBonus: true,
+      name: 'The Great Wood', rule: 'oak', ruleText: 'For 5–8 players. Four seasons, one per corner: blossoms in spring, the Fairground in summer, snug dens in winter. Whoever rules the Elder Oak in the middle gains 1 victory point at the end of their turn.',
+      frame: BIG_FRAME, players: [5, 8], decks: 2, rounds: 14, seatBonus: true, corners: ['spring', 'summer', 'autumn', 'winter'],
+      oak: 13, blossoms: [1, 7], fair: 4, dens: [16, 17],
       regions: [
         R('Rootmoor', 'grove', 2, -170, -80), R('Foxglove Rise', 'meadow', 1, 90, -100), R('Kingfisher Pool', 'marsh', 2, 350, -70), R('Owlbury Wood', 'grove', 2, 640, -90), R('Sorrel Down', 'meadow', 2, 900, -70), R('Heronmere', 'marsh', 2, 1170, -90),
         R('Newtwater', 'marsh', 2, -60, 170), R('Ivy Tangle', 'grove', 2, 220, 160), R('Mistle Marsh', 'marsh', 2, 500, 130), R('Acorn Green', 'meadow', 2, 780, 160), R('Blackthorn', 'grove', 1, 1060, 170),
@@ -76,7 +131,7 @@
         [11, 12], [12, 13], [13, 14], [14, 15], [11, 16], [12, 16], [12, 17], [13, 18], [14, 19], [14, 20], [15, 20],
         [16, 17], [17, 18], [18, 19], [19, 20], [16, 21], [17, 21], [17, 22], [18, 22], [19, 23], [20, 23], [21, 22], [22, 23]],
       river: [[2, 7], [7, 12], [12, 17], [17, 18], [18, 19], [19, 23]], riverIn: { x: 330, y: -206, to: 2 }, riverOut: { from: 23, x: 960, y: 982 },
-      starts: { badger: 15, rabbit: 5, owl: 3, otter: 12, fox: 21, hedgehog: 0, frog: 18, mole: 20 }, rabbit2: 9,
+      starts: { badger: 15, rabbit: 21, owl: 3, otter: 18, fox: 0, hedgehog: 5, frog: 12, mole: 20 }, rabbit2: 9,
     },
   };
   const MAP_KEYS = Object.keys(MAPS);
@@ -111,7 +166,7 @@
 
   const WIN = 30, MAX_ROUNDS = 20, HAND_LIMIT = 5;
   const SETT_COST = [0, 1, 2, 2, 3, 3];   // stone to place a sett, indexed by setts already on the map
-  const SETT_VP = [0, 1, 1, 2, 2, 3];     // renown for placing it
+  const SETT_VP = [0, 1, 1, 2, 2, 3];     // victory points for placing it
   const OWL_NEST_VP = [0, 0, 1, 2, 3];
   const OTTER_COST = { move: 1, fight: 2, hire: 2, post: 3 };
   const handLimit = f => f === 'hedgehog' ? 7 : HAND_LIMIT;   // hedgehogs hoard
@@ -119,13 +174,13 @@
   const CARD_TYPES = {
     ambush:    { name: 'Ambush',    text: 'Triggers by itself when you are attacked in a matching region: deal 2 hits first. The attacker can cancel it with a matching Ambush.' },
     rally:     { name: 'Rally',     text: 'Place 2 critters (owls: 1) in a matching region where you have a piece.' },
-    forage:    { name: 'Forage',    text: 'Gain 2 renown if you rule 2 or more regions of this terrain.' },
+    forage:    { name: 'Forage',    text: 'Gain 2 victory points if you rule 2 or more regions of this terrain.' },
     hasten:    { name: 'Hasten',    text: '+1 action this turn (otters: +2 coins).' },
     provision: { name: 'Provision', text: 'Draw 2 cards.' },
     moon:      { name: 'Moonlight', text: 'Wild: pays any terrain cost. Play it to draw 1 card and get +1 action (otters: +1 coin).' },
     pickpocket:{ name: 'Pickpocket', text: 'In a matching region you share with a rival, take a random card from their hand.' },
     stampede:  { name: 'Stampede',  text: 'In a matching region where you have 3 or more critters, remove every other critter there. You lose 2.' },
-    sabotage:  { name: 'Sabotage',  text: 'In a matching region where you have a critter, destroy one rival building (+1 renown).' },
+    sabotage:  { name: 'Sabotage',  text: 'In a matching region where you have a critter, destroy one rival building (+1 victory point).' },
     path:      { name: 'Secret Path', text: 'This turn, your next move from a matching region may go to any region and costs nothing.' },
     arms:      { name: 'Call to Arms', text: 'Place 1 critter in every matching region you rule.' },
     fortify:   { name: 'Fortify',   text: 'Until your next turn, you take 1 fewer hit in every battle in matching regions.' },
@@ -197,8 +252,8 @@
     if (n <= 0 || s.winner) return;
     const p = P(s, f);
     p.renown += n;
-    if (why) log(s, `${fname(f)} gain ${n} renown (${why}).`);
-    if (p.renown >= WIN) { s.winner = f; s.phase = 'over'; log(s, `🏆 ${p.name} (${fname(f)}) reach ${WIN} renown and win!`); }
+    if (why) log(s, `${fname(f)} gain ${n} victory point${n === 1 ? "" : "s"} (${why}).`);
+    if (p.renown >= WIN) { s.winner = f; s.phase = 'over'; log(s, `🏆 ${p.name} (${fname(f)}) reach ${WIN} victory points and win!`); }
   }
   const CARD_KEEP = { moon: 5, ambush: 4, forage: 3, rally: 2, provision: 2, hasten: 1 };
   function costCard(p, t) {
@@ -232,7 +287,7 @@
     use({ map });
     const s = {
       map,
-      // seatBonus: with 5-8 players the early seats win far more often, so each later seat starts 1 renown further ahead.
+      // seatBonus: with 5-8 players the early seats win far more often, so each later seat starts 1 victory point further ahead.
       players: seats.map((x, i) => ({ faction: x.faction, name: x.name, ai: !!x.ai, renown: M.seatBonus ? i : 0, hand: [], stone: 0, coins: 0 })),
       regions: REGIONS.map(() => ({ c: {}, b: [] })),
       deck: buildDeck(M.decks || 1), discard: [], current: 0, round: 1, maxRounds: M.rounds || MAX_ROUNDS, phase: 'main',
@@ -248,7 +303,7 @@
       if (f === 'hedgehog' || f === 'frog' || f === 'mole') { s.regions[st].b.push(f); place(s, st, f, 3); }
       draw(s, p, 4);
     }
-    log(s, `The war for ${M.name} begins. First to 30 renown wins.`);
+    log(s, `The war for ${M.name} begins. First to 30 victory points wins.`);
     startTurn(s);
     return s;
   }
@@ -332,9 +387,9 @@
       gain(s, f, n + Math.floor(buildingsOnMap(s, f) / 2), 'tunnels');
     }
     // map rules
-    if (M.rule === 'oak' && rules(s, f, M.oak)) gain(s, f, 1, 'the Elder Oak');
-    if (M.rule === 'blossom' && season(s) === 'meadow') gain(s, f, 2 * M.blossoms.filter(r => rules(s, f, r)).length, 'blossoms');
-    if (M.rule === 'fair' && rules(s, f, M.fair)) { d++; log(s, `${fname(f)} hold the Summer Fair: +1 card.`); }
+    if (M.oak !== undefined && rules(s, f, M.oak)) gain(s, f, 1, 'the Elder Oak');
+    if (M.blossoms && season(s) === 'meadow') gain(s, f, 2 * M.blossoms.filter(r => rules(s, f, r)).length, 'blossoms');
+    if (M.fair !== undefined && rules(s, f, M.fair)) { d++; log(s, `${fname(f)} hold the Summer Fair: +1 card.`); }
     if (s.phase === 'over') return;
     const got = draw(s, p, d);
     log(s, `${fname(f)} draw ${got} card${got === 1 ? '' : 's'}.`);
@@ -349,7 +404,7 @@
     if (s.round > (s.maxRounds || MAX_ROUNDS)) {
       const best = s.players.slice().sort((a, b) => b.renown - a.renown)[0];
       s.winner = best.faction; s.phase = 'over';
-      log(s, `The seasons run out. ${best.name} (${fname(best.faction)}) win with the most renown.`);
+      log(s, `The seasons run out. ${best.name} (${fname(best.faction)}) win with the most victory points.`);
       return;
     }
     startTurn(s);
@@ -386,7 +441,7 @@
 
     for (const c of p.hand) {
       const nm = cardName(c);
-      if (c.type === 'forage' && ruledCount(s, f, c.terrain) >= 2) out.push({ type: 'card', card: c.id, label: `Play ${nm}: +2 renown` });
+      if (c.type === 'forage' && ruledCount(s, f, c.terrain) >= 2) out.push({ type: 'card', card: c.id, label: `Play ${nm}: +2 victory points` });
       if (c.type === 'rally' && supply(s, f) > 0) {
         for (let r = 0; r < N; r++) if (REGIONS[r].terrain === c.terrain && pieces(s, r, f) > 0)
           out.push({ type: 'card', card: c.id, region: r, label: `Play ${nm} in ${RN(r)}` });
@@ -429,7 +484,7 @@
     }
     if (canPay(s, p, 'fight')) {
       for (let r = 0; r < N; r++) {
-        if (!critters(s, r, f) || (M.rule === 'dens' && M.dens.includes(r))) continue;
+        if (!critters(s, r, f) || (M.dens && M.dens.includes(r))) continue;
         for (const q of s.players) if (q.faction !== f && pieces(s, r, q.faction) > 0)
           out.push({ type: 'fight', region: r, target: q.faction, label: `Attack ${fname(q.faction)} in ${RN(r)}` });
       }
@@ -440,7 +495,7 @@
       if (!s.flags.mustered && nb > 0 && supply(s, f) > 0) out.push({ type: 'muster', label: 'Muster: +1 badger at each sett' });
       if (nb < 6 && p.stone >= SETT_COST[nb]) {
         for (let r = 0; r < N; r++) if (freeSlots(s, r) > 0 && rules(s, f, r))
-          out.push({ type: 'build', region: r, label: `Dig a sett in ${RN(r)} (${SETT_COST[nb]} stone, +${SETT_VP[nb]} renown)` });
+          out.push({ type: 'build', region: r, label: `Dig a sett in ${RN(r)} (${SETT_COST[nb]} stone, +${SETT_VP[nb]} victory point${SETT_VP[nb] === 1 ? "" : "s"})` });
       }
     }
     if (f === 'owl' && s.actionsLeft > 0) {
@@ -458,20 +513,20 @@
         if (!critters(s, r, f)) continue;
         for (const q of s.players) if (q.faction !== f && !s.flags['raid-' + q.faction] && pieces(s, r, q.faction) > 0) {
           const loot = raidLoot(q);
-          if (loot) out.push({ type: 'raid', region: r, target: q.faction, label: `Raid the ${fname(q.faction)} in ${RN(r)}: steal ${loot}, +1 renown` });
+          if (loot) out.push({ type: 'raid', region: r, target: q.faction, label: `Raid the ${fname(q.faction)} in ${RN(r)}: steal ${loot}, +1 victory point` });
         }
       }
     }
     if (f === 'hedgehog' && !s.flags.collected) {
-      for (const t of TERRAINS) if (setCards(p, t)) out.push({ type: 'collect', set: t, label: `Collect 3 ${t} cards: +5 renown` });
-      if (setCards(p, 'mixed')) out.push({ type: 'collect', set: 'mixed', label: 'Collect a meadow, marsh and grove: +3 renown' });
+      for (const t of TERRAINS) if (setCards(p, t)) out.push({ type: 'collect', set: t, label: `Collect 3 ${t} cards: +5 victory points` });
+      if (setCards(p, 'mixed')) out.push({ type: 'collect', set: 'mixed', label: 'Collect a meadow, marsh and grove: +3 victory points' });
     }
     if (f === 'frog' && s.actionsLeft > 0 && !s.flags.flooded) {
       for (let r = 0; r < N; r++) if (!wetS(s, r) && ADJ[r].some(a => buildingsOf(s, a, f))) out.push({ type: 'flood', region: r, label: `Flood ${RN(r)}: wet until your next turn` });
     }
     if (f === 'mole' && s.actionsLeft > 0) {
       for (let r = 0; r < N; r++) if (buildingsOf(s, r, f)) for (const q of s.players)
-        if (q.faction !== f && buildingsOf(s, r, q.faction)) out.push({ type: 'undermine', region: r, target: q.faction, label: `Undermine the ${fname(q.faction)} ${FACTIONS[q.faction].building} in ${RN(r)}: both collapse, +2 renown` });
+        if (q.faction !== f && buildingsOf(s, r, q.faction)) out.push({ type: 'undermine', region: r, target: q.faction, label: `Undermine the ${fname(q.faction)} ${FACTIONS[q.faction].building} in ${RN(r)}: both collapse, +2 victory points` });
     }
     if ((f === 'hedgehog' || f === 'frog' || f === 'mole') && s.actionsLeft > 0) {
       if (f === 'hedgehog' && supply(s, f) > 0)

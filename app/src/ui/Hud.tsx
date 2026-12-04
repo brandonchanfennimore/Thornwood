@@ -1,6 +1,6 @@
 // Player stats floating along the top of the map.
 import { E, MAP, type Player, type State } from '../game/engine';
-import { useGame } from '../game/store';
+import { useGame, type PieceStyle } from '../game/store';
 import { Emblem } from './Emblem';
 import { ResIcon } from './Res';
 import { Speed } from './Overlays';
@@ -23,7 +23,7 @@ function resources(st: State, p: Player): React.ReactNode[] {
 
 export function Hud() {
   const game = useGame(s => s.game)!, quit = useGame(s => s.quit), setGuide = useGame(s => s.setGuide), mode = useGame(s => s.mode);
-  const look = useGame(s => s.look), look3d = look === '3d', cardSize = useGame(s => s.cardSize), setCardSize = useGame(s => s.setCardSize), light = useGame(s => s.light), setLight = useGame(s => s.setLight);
+  const look = useGame(s => s.look), look3d = look === '3d', cardSize = useGame(s => s.cardSize), setCardSize = useGame(s => s.setCardSize), light = useGame(s => s.light), setLight = useGame(s => s.setLight), pieceStyle = useGame(s => s.pieceStyle), setPieceStyle = useGame(s => s.setPieceStyle), cel = useGame(s => s.cel), setCel = useGame(s => s.setCel), co = useGame(s => s.celOpts), setCo = useGame(s => s.setCelOpts), ps2 = useGame(s => s.ps2), setPs2 = useGame(s => s.setPs2);
   return (
     <div className="hud">
       <button className="brand" onClick={() => { if (confirm('Leave this game?')) quit(); }} title="Leave game"><Logo /></button>
@@ -56,7 +56,24 @@ export function Hud() {
           {look !== 'simple' && <><h3>Card size</h3><div className="seg" role="radiogroup" aria-label="Card size">
             {(['compact', 'big'] as const).map(x => <button key={x} role="radio" aria-checked={cardSize === x} className={cardSize === x ? 'on' : ''} onClick={() => setCardSize(x)}>{x === 'big' ? 'Big' : 'Compact'}</button>)}
           </div></>}
+          <label className="check"><input type="checkbox" checked={ps2} onChange={e => setPs2(e.target.checked)} /> Retro filter (old console look)</label>
+          {look3d && <details className="sub">
+            <summary>Cel shading{cel ? '' : ' (off)'}</summary>
+            <label className="check"><input type="checkbox" checked={cel} onChange={e => setCel(e.target.checked)} /> On for pieces, buildings and flags</label>
+            <label className="row">Outline <select className="look" value={co.line} disabled={!cel} onChange={e => setCo({ line: e.target.value as 'black' | 'white' })}>
+              <option value="black">Black</option><option value="white">White</option>
+            </select></label>
+            <label className="row">Thickness <select className="look" value={co.width} disabled={!cel} onChange={e => setCo({ width: +e.target.value })}>
+              <option value={0}>None</option><option value={1.5}>Thin</option><option value={3}>Medium</option><option value={5}>Thick</option><option value={8}>Heavy</option>
+            </select></label>
+            <label className="row">Shading <select className="look" value={co.bands} disabled={!cel} onChange={e => setCo({ bands: +e.target.value })}>
+              <option value={2}>2 tones</option><option value={3}>3 tones</option><option value={4}>4 tones</option><option value={6}>Soft (6 tones)</option>
+            </select></label>
+          </details>}
           {look3d && <label className="check"><input type="checkbox" checked={light} onChange={e => setLight(e.target.checked)} /> Realistic lighting (dawn, day, dusk)</label>}
+          {look3d && <label className="check">Warriors <select className="look" value={pieceStyle} onChange={e => setPieceStyle(e.target.value as PieceStyle)}>
+            <option value="wood">Wooden</option><option value="lowwood">Wooden, low-poly</option><option value="animals">Low-poly animals</option>
+          </select></label>}
         </div>
         <button className="help" aria-label="How to play" title="How to play" onClick={() => setGuide(true)}>?</button>
       </div>

@@ -4,10 +4,10 @@ export const AI_NAMES: Record<Faction, string> = { badger: 'Old Brock', rabbit: 
 export const BLURB: Record<Faction, string> = {
   badger: 'Dig stone, build setts, and spend stone to wall them up.',
   rabbit: 'Breed fast and overrun anyone you outnumber 2 to 1.',
-  owl: 'Few, fierce and flying. Hunt the leader for renown.',
+  owl: 'Few, fierce and flying. Hunt the leader for victory points.',
   otter: 'Pay coins to act, ride the river, and charge tolls.',
   fox: 'Slip past any border and steal cards, stone or coins.',
-  hedgehog: 'Collect card sets for renown and prick attackers.',
+  hedgehog: 'Collect card sets for victory points and prick attackers.',
   frog: 'Leap across wet ground, flood the land, link a chain.',
   mole: 'Tunnel anywhere and undermine rival buildings.',
 };
@@ -16,13 +16,13 @@ const BUILD_VERB: Partial<Record<Faction, string>> = { badger: 'digs a sett', ow
 export const CARD_TEXT: Record<Card['type'], string> = {
   ambush: 'Defends by itself: 2 hits first when you are attacked in a matching clearing.',
   rally: 'Add 2 critters (owls: 1) to a matching clearing where you have a piece.',
-  forage: '+2 renown if you rule 2 or more matching clearings.',
+  forage: '+2 victory points if you rule 2 or more matching clearings.',
   hasten: '+1 action this turn (otters: +2 coins).',
   provision: 'Draw 2 cards.',
   moon: 'Pays any terrain cost. Play it to draw 1 and get +1 action.',
   pickpocket: 'Take a random card from a rival in a matching clearing you share.',
   stampede: 'Where you have 3+ critters in a matching clearing, remove every other critter. You lose 2.',
-  sabotage: 'Destroy a rival building in a matching clearing where you have a critter. +1 renown.',
+  sabotage: 'Destroy a rival building in a matching clearing where you have a critter. +1 victory point.',
   path: 'Your next move this turn from a matching clearing goes anywhere, free.',
   arms: '+1 critter in every matching clearing you rule.',
   fortify: 'Until your next turn, take 1 fewer hit in battles in matching clearings.',

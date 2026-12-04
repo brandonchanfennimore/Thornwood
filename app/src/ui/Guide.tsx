@@ -38,12 +38,12 @@ function CardRow({ t }: { t: keyof typeof CARD_TEXT }) {
 const TIPS: Record<Faction, string> = {
   badger: 'Early setts are cheap. Dig two fast, then keep some stone back so your walls can block hits.',
   rabbit: 'Spread out early to rule many clearings, then pile up where a rival sits so Overrun eats them at Dusk.',
-  owl: 'You have few owls. Hunt the prey for double renown, and hatch every turn you can.',
+  owl: 'You have few owls. Hunt the prey for double victory points, and hatch every turn you can.',
   otter: 'Put posts on busy river crossings. Every rival who passes pays you, and posts in rival land score double.',
   fox: 'Never sit still. Raid a different faction each action, then end your turn next to their buildings.',
-  hedgehog: 'Hoard one terrain for the 5-renown set. Hollows feed you cards each Dawn, so build two early.',
+  hedgehog: 'Hoard one terrain for the 5-point set. Hollows feed you cards each Dawn, so build two early.',
   frog: 'Your chorus scores only your biggest connected group. Flood a gap to leap across and join two groups.',
-  mole: 'Tunnel into the leader\'s clearings, then undermine their buildings for 2 renown a time.',
+  mole: 'Tunnel into the leader\'s clearings, then undermine their buildings for 2 victory points a time.',
 };
 
 type Page = { t: string; h: React.ReactNode; f?: Faction; you?: boolean; spread?: boolean; mark?: string };
@@ -53,16 +53,16 @@ function pages(facs: Faction[], me: Faction | null): Page[] {
   return [
     // Basics
     { mark: 'Basics', t: 'Welcome to Thornwood', h: <>
-      <p className="g-lede">Two to eight woodland factions fight over a forest of clearings. Every faction plays by its own rules and earns <b>renown</b> its own way.</p>
+      <p className="g-lede">Two to eight woodland factions fight over a forest of clearings. Every faction plays by its own rules and earns <b>victory points</b> its own way.</p>
       <Shot n="board" cap="A game in round 6: badgers (grey), owls (purple), foxes (red) and frogs (green)." />
       <p>This book covers everything: how a turn works, battles, every card, all eight factions, the five maps and the controls. Turn pages by dragging a corner, clicking a page or pressing the arrow keys. The ribbons on the right jump to a section.</p>
     </> },
     { t: 'How to win', h: <>
-      <p className="g-lede">The first faction to reach <b>{W} renown</b> wins on the spot, even in the middle of a turn.</p>
-      <p>If nobody gets there, the game ends after round {MR} ({E.MAPS.great.rounds} on the Great Wood) and the faction with the most renown wins.</p>
-      <Shot n="chips" cap="The score bar: each faction's renown out of 30, its warriors left in supply, and its buildings." />
+      <p className="g-lede">The first faction to reach <b>{W} victory points</b> wins on the spot, even in the middle of a turn.</p>
+      <p>If nobody gets there, the game ends after round {MR} ({E.MAPS.great.rounds} on the big maps) and the faction with the most victory points wins.</p>
+      <Shot n="chips" cap="The score bar: each faction's victory points out of 30, its warriors left in supply, and its buildings." />
       <div className="g-grid">
-        <Tile icon={<Icon id="i-star" />} title="Renown comes from">Dusk scoring, building, cards like Forage, destroying buildings in battle and your faction's special moves.</Tile>
+        <Tile icon={<Icon id="i-star" />} title="Victory points come from">Dusk scoring, building, cards like Forage, destroying buildings in battle and your faction's special moves.</Tile>
         <Tile icon={<Icon id="p-dusk" />} title="Watch the leader">Everyone sees the score bar. Owls hunt the leader on purpose, and so should you.</Tile>
       </div>
     </> },
@@ -87,7 +87,7 @@ function pages(facs: Faction[], me: Faction | null): Page[] {
       <p><b>Moles</b> are the exception: their tunnels never count toward rule, only their moles do.</p>
     </> },
     { t: 'Rounds and seasons', h: <>
-      <p className="g-lede">A <b>round</b> is every faction taking one turn, in seat order. The game lasts up to {MR} rounds ({E.MAPS.great.rounds} on the Great Wood).</p>
+      <p className="g-lede">A <b>round</b> is every faction taking one turn, in seat order. The game lasts up to {MR} rounds ({E.MAPS.great.rounds} on the big maps).</p>
       <p>The <b>season</b> changes every round: {gems('meadow')} meadow, {gems('marsh')} marsh, {gems('grove')} grove, then back to meadow. The box at the top right shows the round and season.</p>
       <div className="g-grid">
         <Tile icon={<Emblem f="badger" size={30} />} title="Badgers">Score setts standing in the season's terrain.</Tile>
@@ -104,7 +104,7 @@ function pages(facs: Faction[], me: Faction | null): Page[] {
       <div className="g-three">
         <div className="g-ph g-dawn"><div className="g-ph-h"><Icon id="p-dawn" /><div><b>Dawn</b><small>happens by itself</small></div></div><p>Your faction's boost: stone, new critters, actions, cards or coins.</p></div>
         <div className="g-ph g-day"><div className="g-ph-h"><Icon id="p-day" /><div><b>Day</b><small>your actions</small></div></div><p>Move, attack, build, recruit and play cards until you choose to end the turn.</p></div>
-        <div className="g-ph g-dusk"><div className="g-ph-h"><Icon id="p-dusk" /><div><b>Dusk</b><small>scoring &amp; cards</small></div></div><p>Score renown your faction's way, draw cards (usually 1), then discard down to your hand limit.</p></div>
+        <div className="g-ph g-dusk"><div className="g-ph-h"><Icon id="p-dusk" /><div><b>Dusk</b><small>scoring &amp; cards</small></div></div><p>Score victory points your faction's way, draw cards (usually 1), then discard down to your hand limit.</p></div>
       </div>
     </> },
     { t: 'Day: spending actions', h: <>
@@ -129,7 +129,7 @@ function pages(facs: Faction[], me: Faction | null): Page[] {
     { t: 'Building', h: <>
       <p className="g-lede">Buildings fill a clearing's slots, count toward rule, and are how most factions score.</p>
       <table className="bk-table"><tbody>
-        <tr><td><Emblem f="badger" size={22} /></td><td><b>Sett</b></td><td>1–3 stone, where you rule. +1 to +3 renown.</td></tr>
+        <tr><td><Emblem f="badger" size={22} /></td><td><b>Sett</b></td><td>1–3 stone, where you rule. +1 to +3 victory points.</td></tr>
         <tr><td><Emblem f="owl" size={22} /></td><td><b>Nest</b></td><td>Matching card, where you rule with owls.</td></tr>
         <tr><td><Emblem f="otter" size={22} /></td><td><b>Post</b></td><td>3 coins + card, riverside with an otter. +1.</td></tr>
         <tr><td><Emblem f="hedgehog" size={22} /></td><td><b>Hollow</b></td><td>Matching card, where you rule. +1.</td></tr>
@@ -146,7 +146,7 @@ function pages(facs: Faction[], me: Faction | null): Page[] {
       <ol className="bk-list">
         <li>Each side rolls <b>1 die per critter</b> there, up to 3. The defender rolls 1 extra if they have a building there.</li>
         <li>Every <b>4 or more is a hit</b>. A defender with no critters takes 1 extra hit.</li>
-        <li>Hits remove <b>critters first</b>, then buildings. Each building destroyed gives the attacker <b>1 renown</b>.</li>
+        <li>Hits remove <b>critters first</b>, then buildings. Each building destroyed gives the attacker <b>1 victory point</b>.</li>
       </ol>
     </> },
     { t: 'Battle: special cases', h: (
@@ -155,7 +155,7 @@ function pages(facs: Faction[], me: Faction | null): Page[] {
         <Tile icon={<Icon id="c-fortify" />} title="Fortify">Until your next turn, you take 1 fewer hit in clearings of that terrain.</Tile>
         <Tile icon={<Emblem f="badger" size={30} />} title="Badgers">Defend on 3+. Stone walls: spend up to 2 stone to block 2 hits where they have a sett.</Tile>
         <Tile icon={<Emblem f="hedgehog" size={30} />} title="Hedgehogs">Spines: defending hedgehogs deal 1 extra hit.</Tile>
-        <Tile icon={<Emblem f="owl" size={30} />} title="Owls">Roll 2 dice per owl (up to 4). +1 renown when they remove critters, up to 2 against their prey.</Tile>
+        <Tile icon={<Emblem f="owl" size={30} />} title="Owls">Roll 2 dice per owl (up to 4). +1 victory point when they remove critters, up to 2 against their prey.</Tile>
         <Tile icon={<Icon id="t-grove" />} title="Frostfell dens">On the winter map, no battles happen in the two den clearings.</Tile>
       </div>
     ) },
@@ -166,7 +166,7 @@ function pages(facs: Faction[], me: Faction | null): Page[] {
       <ul className="bk-list">
         <li><b>Play</b> it for its effect, free, any time in your Day.</li>
         <li><b>Pay</b> with it: building and bursting cost a card matching the clearing.</li>
-        <li><b>Trade</b> it: badgers quarry cards into stone, otters sell them for coins, hedgehogs turn sets into renown.</li>
+        <li><b>Trade</b> it: badgers quarry cards into stone, otters sell them for coins, hedgehogs turn sets into victory points.</li>
         <li>You draw at Dusk and hold up to <b>{E.HAND_LIMIT}</b> (hedgehogs 7).</li>
       </ul>
     </> },
@@ -188,8 +188,8 @@ function pages(facs: Faction[], me: Faction | null): Page[] {
       </> },
     ]),
     // Maps
-    { mark: 'Maps', t: 'The five maps', h: <>
-      <p className="g-lede">Pick a map on the start screen (or Random). Four seasonal maps take 2–4 players; the Great Wood takes 5–8. Each has its own layout, river and one special rule.</p>
+    { mark: 'Maps', t: 'The maps', h: <>
+      <p className="g-lede">Pick a map on the start screen (or Random). Four seasonal maps take 2–4 players. Five big maps take 5–8: one for each season, plus the Great Wood. Each has its own layout, river and one special rule.</p>
       <div className="bk-maps">
         {(['autumn', 'spring'] as const).map(k => <div key={k}><Shot n={`map-${k}`} /><b>{E.MAPS[k].name}</b><small>{E.MAPS[k].ruleText}</small></div>)}
       </div>
@@ -200,13 +200,28 @@ function pages(facs: Faction[], me: Faction | null): Page[] {
       </div>
       <p>Special clearings (blossoms, the Fairground, dens, the Elder Oak) carry a round badge on the board. Tap one to read its rule.</p>
     </> },
+    { t: 'The big maps', h: <>
+      <p className="g-lede">For 5 to 8 players: 24 clearings each, with the same rule as their small season.</p>
+      <div className="bk-maps">
+        {(['bigautumn', 'bigspring'] as const).map(k => <div key={k}><Shot n={`map-${k}`} /><b>{E.MAPS[k].name}</b></div>)}
+      </div>
+    </> },
+    { t: 'The big maps, continued', h: <>
+      <div className="bk-maps">
+        {(['bigsummer', 'bigwinter'] as const).map(k => <div key={k}><Shot n={`map-${k}`} /><b>{E.MAPS[k].name}</b></div>)}
+      </div>
+    </> },
     { t: 'The Great Wood', h: <>
-      <p className="g-lede">The big map, for 5 to 8 players: 24 clearings around the Elder Oak.</p>
+      <p className="g-lede">All four seasons in one wood, one per corner, around the Elder Oak.</p>
       <Shot n="map-great" cap={E.MAPS.great.name} />
       <ul className="bk-list">
-        <li><b>Elder Oak:</b> whoever rules the centre clearing at the end of their turn gains 1 renown.</li>
+        <li><b>Corners:</b> blossoms in spring (top left), the Fairground in summer (top right), snug dens in winter (bottom left).</li>
+        <li><b>Elder Oak:</b> whoever rules the centre clearing at the end of their turn gains 1 victory point.</li>
+      </ul>
+      <p>On every big map:</p>
+      <ul className="bk-list">
         <li><b>Two decks</b> are shuffled together, and the game ends after round {E.MAPS.great.rounds} if nobody reaches {W}.</li>
-        <li><b>Seat bonus:</b> the first seat starts on 0 renown, the second on 1, the third on 2 and so on, so a late turn isn't a handicap.</li>
+        <li><b>Seat bonus:</b> the first seat starts on 0 victory points, the second on 1, the third on 2 and so on, so a late turn isn't a handicap.</li>
         <li><b>Big chorus:</b> in games of 5 or more, frogs spawn 1 extra frog at a lily pad each Dawn.</li>
       </ul>
     </> },
@@ -230,7 +245,7 @@ function pages(facs: Faction[], me: Faction | null): Page[] {
       <Shot n="home" cap="The start screen: choose your faction, map, players and AI difficulty." />
       <ul className="bk-list">
         <li><b>Play solo</b> against 1–3 AI factions on Easy, Medium or Hard.</li>
-        <li><b>Play online with friends:</b> create a room, then share its code or invite link. The host can add AI seats (up to 4, or 8 on the Great Wood), then press Start game.</li>
+        <li><b>Play online with friends:</b> create a room, then share its code or invite link. The host can add AI seats (up to 4, or 8 on a big map), then press Start game.</li>
         <li>Open this book any time with the <b>?</b> button.</li>
       </ul>
     </> },
@@ -238,10 +253,10 @@ function pages(facs: Faction[], me: Faction | null): Page[] {
     { mark: 'Tips', t: 'Strategy tips', h: <>
       <ul className="bk-list">
         <li><b>Rule before you build.</b> A clearing you rule is safe to move through and to build in.</li>
-        <li><b>Attack buildings.</b> Each one you destroy is renown for you and a lost slot for them.</li>
+        <li><b>Attack buildings.</b> Each one you destroy is a victory point for you and a lost slot for them.</li>
         <li><b>Keep an Ambush</b> of the terrain where you're weakest. It defends by itself.</li>
         <li><b>Mind the season.</b> Several factions score extra in the right terrain.</li>
-        <li><b>Stop the leader.</b> Once someone nears {W - 6} renown, everyone should pile on.</li>
+        <li><b>Stop the leader.</b> Once someone nears {W - 6} victory points, everyone should pile on.</li>
         <li><b>Don't waste cards.</b> A card you can't play still pays for building, or trades for stone or coins.</li>
       </ul>
       <p className="bk-end-note">That's everything. Good luck in the Thornwood.</p>

@@ -4,13 +4,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as CANNON from 'cannon-es';
 import { E, MAP, type Battle, type Faction, type MapDef } from '../game/engine';
-import { MAP_H, MAP_W, MAP_X, MAP_Y, PALETTES, slotPos, tokenLayout } from '../game/board';
-import { DICE_MS, myActions, useGame, type TurnPhase } from '../game/store';
+import { MAP_H, MAP_W, MAP_X, MAP_Y, PALETTES, tokenLayout } from '../game/board';
+import { DICE_MS, myActions, useGame, type CelOpts, type PieceStyle, type TurnPhase } from '../game/store';
 import { ClearingPopup } from './ClearingPopup';
 import { INK_BOARD } from '../game/ink';
 import planksUrl from '../assets/ink/table/planks.webp';
+import { lowPolyPiece, lowPolyWidth } from './lowPoly';
 
 THREE.ColorManagement.enabled = false; // match the flat, saturated colors of the original 3D view
 
@@ -18,14 +20,58 @@ const V3 = (x: number, y: number, h = 0) => new THREE.Vector3((x - 500) * 0.01, 
 const CLOAK: Record<Faction, string> = { badger: '#6e7c8c', rabbit: '#d9772b', owl: '#7a58a8', otter: '#2f7fb5', fox: '#c0392b', hedgehog: '#8d6e3f', frog: '#3f9a4a', mole: '#c2507f' };
 // Warrior pieces: one GLB per faction, built in Blender from art/recraft/pieces (silhouette extruded, face printed on
 // the front). Loaded once and cloned per piece; the paint uses the faction color, the front cap keeps its face texture.
-const PIECE_URLS = Object.fromEntries(Object.entries(import.meta.glob('../assets/pieces/*.glb', { eager: true, query: '?url', import: 'default' }))
-  .map(([k, v]) => [k.split('/').pop()!.replace('.glb', ''), v as string])) as Record<Faction, string>;
+// pieces-low/ holds the same pieces faceted (build_pieces.py with LOW=1): simplified outline, one-step chamfer, flat shading.
+const byFaction = (g: Record<string, unknown>) => Object.fromEntries(Object.entries(g).map(([k, v]) => [k.split('/').pop()!.replace('.glb', ''), v as string])) as Record<Faction, string>;
+const PIECE_URLS = {
+  wood: byFaction(import.meta.glob('../assets/pieces/*.glb', { eager: true, query: '?url', import: 'default' })),
+  lowwood: byFaction(import.meta.glob('../assets/pieces-low/*.glb', { eager: true, query: '?url', import: 'default' })),
+};
+type GlbSet = keyof typeof PIECE_URLS;
 // Scale matches a real board: a piece's body is about 1/40 of the board's width, like a wooden meeple on a printed map.
 const PIECE_SCALE = .46;
 // Width of each faction's piece on the board (measured from the model once loaded), used to space them apart.
-const PIECE_W: Partial<Record<Faction, number>> = {};
-let pieces: Promise<Record<Faction, THREE.Object3D>> | null = null;
-const loadPieces = () => pieces ||= Promise.all((Object.keys(PIECE_URLS) as Faction[]).map(f => new GLTFLoader().loadAsync(PIECE_URLS[f]).then(gl => {
+const PIECE_W: Record<GlbSet, Partial<Record<Faction, number>>> = { wood: {}, lowwood: {} };
+// Cel shading (a Settings toggle): pieces, buildings and flags swap to a hard 3-step toon ramp and get an ink outline.
+const ramp = (n: number) => {
+  const t = new THREE.DataTexture(Uint8Array.from({ length: n }, (_, i) => Math.round(255 * (.28 + .72 * i / (n - 1)))), n, 1, THREE.RedFormat);
+  t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
+};
+let RAMP = ramp(3), LINE_PX = 3;
+const TOON = new WeakMap<THREE.Material, THREE.MeshToonMaterial>(), TOONS = new Set<THREE.MeshToonMaterial>();
+// The outline is an inverted hull: a back-face copy pushed out along smoothed normals by a fixed screen width,
+// so hard-edged (faceted) shapes get an unbroken line too.
+const HULL_MAT = new THREE.ShaderMaterial({
+  side: THREE.BackSide, uniforms: { w: { value: new THREE.Vector2() }, color: { value: new THREE.Color() } },
+  vertexShader: `uniform vec2 w; void main() { vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vec2 d = (projectionMatrix * vec4(normalize(normalMatrix * normal), 0.0)).xy; p.xy += (length(d) > 0.0 ? normalize(d) : d) * w * p.w; gl_Position = p; }`,
+  fragmentShader: 'uniform vec3 color; void main() { gl_FragColor = vec4(color, 1.0); }',
+});
+/** Apply the Settings' cel options: outline colour and width (screen px), number of shading tones. */
+function setCelOpts(o: CelOpts) {
+  HULL_MAT.uniforms.color.value.set(o.line === 'white' ? '#fff8ec' : '#1a100a'); LINE_PX = o.width; HULL_MAT.visible = o.width > 0;
+  if (RAMP.image.width !== o.bands) { RAMP.dispose(); RAMP = ramp(o.bands); TOONS.forEach(m => { m.gradientMap = RAMP; }); }
+}
+const HULL_GEO = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+const hullGeo = (g: THREE.BufferGeometry) => {
+  let h = HULL_GEO.get(g);
+  if (!h) { h = new THREE.BufferGeometry(); h.setIndex(g.index); h.setAttribute('position', g.getAttribute('position')); h = mergeVertices(h); h.computeVertexNormals(); HULL_GEO.set(g, h); }
+  return h;
+};
+function celify(o: THREE.Object3D, on: boolean) {
+  const meshes: THREE.Mesh[] = []; o.traverse(x => { if ((x as THREE.Mesh).isMesh && !x.userData.hull) meshes.push(x as THREE.Mesh); });
+  for (const m of meshes) {
+    const base: THREE.Material = m.userData.base ||= m.material as THREE.Material;
+    let t = TOON.get(base);
+    if (on && !t) { const b = base as THREE.MeshLambertMaterial; TOON.set(base, t = new THREE.MeshToonMaterial({ color: b.color, map: b.map, gradientMap: RAMP })); TOONS.add(t); }
+    m.material = on ? t! : base;
+    let hull = m.children.find(c => c.userData.hull);
+    if (on && !hull && !(base as THREE.MeshLambertMaterial).map) { // printed faces are flat decals, no outline
+      hull = new THREE.Mesh(hullGeo(m.geometry), HULL_MAT); hull.userData.hull = true; m.add(hull); }
+    if (hull) hull.visible = on;
+  }
+}
+const pieces: Partial<Record<GlbSet, Promise<Record<Faction, THREE.Object3D>>>> = {};
+const loadPieces = (set: GlbSet) => pieces[set] ||= Promise.all((Object.keys(PIECE_URLS[set]) as Faction[]).map(f => new GLTFLoader().loadAsync(PIECE_URLS[set][f]).then(gl => {
   gl.scene.traverse(o => {
     const m = o as THREE.Mesh; if (!m.isMesh) return;
     const old = m.material as THREE.MeshStandardMaterial;
@@ -33,17 +79,19 @@ const loadPieces = () => pieces ||= Promise.all((Object.keys(PIECE_URLS) as Fact
     m.material = old.map ? new THREE.MeshLambertMaterial({ map: old.map }) : new THREE.MeshLambertMaterial({ color: E.FACTIONS[f].color });
     m.castShadow = true; m.receiveShadow = true;
   });
-  PIECE_W[f] = new THREE.Box3().setFromObject(gl.scene).getSize(new THREE.Vector3()).x * PIECE_SCALE;
+  PIECE_W[set][f] = new THREE.Box3().setFromObject(gl.scene).getSize(new THREE.Vector3()).x * PIECE_SCALE;
   return [f, gl.scene] as const;
 }))).then(Object.fromEntries) as Promise<Record<Faction, THREE.Object3D>>;
 
 interface Scene3D {
   board: THREE.Group; rings: THREE.Mesh[]; ringOn: { on: boolean; dest: boolean; sel: boolean }[];
   pieces: Map<string, { obj: THREE.Object3D; t0: number; size: number; dying?: boolean }>;
-  make: { critter(f: Faction): THREE.Group; building(f: Faction): THREE.Group; flag(f: Faction): THREE.Group; count(n: number): THREE.Group };
+  make: { critter(f: Faction, style: PieceStyle): THREE.Group; building(f: Faction): THREE.Group; flag(f: Faction): THREE.Group; count(n: number): THREE.Group };
   project(r: number): DOMRect;
   setTime(t: TurnPhase): void;
   setFlood(r: number | null): void;
+  setCel(on: boolean): void;
+  setPs2(on: boolean): void;
   roll(b: Battle, k: number): void;
 }
 
@@ -123,11 +171,13 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
   const sph = new THREE.SphereGeometry(1, 20, 14), cone = new THREE.ConeGeometry(1, 1, 16), cyl = new THREE.CylinderGeometry(1, 1, 1, 20), box = new THREE.BoxGeometry(1, 1, 1);
   const P3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const part = (g: THREE.Group, geo: THREE.BufferGeometry, color: string, pos: THREE.Vector3, scale: number[], rot?: number[]) => g.add(mesh(geo, color, pos, { toon: true, scale, rot }));
+  let cel = false;
   const make: Scene3D['make'] = {
-    critter(f) {
-      // wooden warrior piece (GLB); it pops in as soon as the models finish loading
+    critter(f, style) {
+      if (style === 'animals') return lowPolyPiece(f);
+      // wooden warrior piece (GLB, smooth or faceted); it pops in as soon as the models finish loading
       const g = new THREE.Group();
-      loadPieces().then(p => { const c = p[f].clone(); c.scale.setScalar(PIECE_SCALE); g.add(c); });
+      loadPieces(style).then(p => { const c = p[f].clone(); c.scale.setScalar(PIECE_SCALE); if (cel) celify(c, true); g.add(c); });
       return g;
     },
     building(f) {
@@ -236,6 +286,8 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
     board, rings, ringOn: R.map(() => ({ on: false, dest: false, sel: false })), pieces: new Map(), make,
     project(r) { const v = V3(R[r].x, R[r].y, .1).project(camera), b = cv.getBoundingClientRect(), x = b.left + (v.x + 1) / 2 * b.width, y = b.top + (1 - v.y) / 2 * b.height, k = 70 * view.zoom; return new DOMRect(x - k, y - k * .7, k * 2, k * 1.4); },
     setTime(t) { light = LIGHTS[t]; },
+    setPs2(on) { ps2 = on; },
+    setCel(on) { cel = on; for (const [k, p] of s.pieces) if (!k.startsWith('n-')) celify(p.obj, on); },
     setFlood(r) { flood.visible = r !== null && r !== undefined; if (flood.visible) flood.position.copy(V3(R[r!].x, R[r!].y, 0.013)); },
     roll(b, k) {
       clearDice();
@@ -266,6 +318,20 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
     },
   };
   let raf = 0;
+  // Retro filter: draw the scene at half resolution into a target, then upscale it blocky with 16-bit colour and
+  // ordered dithering, like an old console's framebuffer.
+  let ps2 = false;
+  const rt = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const postMat = new THREE.ShaderMaterial({
+    uniforms: { t: { value: rt.texture }, res: { value: new THREE.Vector2(1, 1) } }, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `uniform sampler2D t; uniform vec2 res; varying vec2 vUv;
+      const float B[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
+      void main() { vec2 p = floor(vUv * res); vec3 c = texture2D(t, (p + .5) / res).rgb;
+        float d = B[int(mod(p.x, 4.)) + int(mod(p.y, 4.)) * 4] / 16. - .47;
+        gl_FragColor = vec4(floor(c * 31. + d + .5) / 31., 1.0); }`,
+  });
+  const postScene = new THREE.Scene(), postCam = new THREE.Camera(); postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
   const loop = (now: number) => {
     raf = requestAnimationFrame(loop);
     for (const [k, p] of s.pieces) {
@@ -275,7 +341,12 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
     }
     animDice(now); easeLight(now);
     rings.forEach((g, i) => { const st = s.ringOn[i]; (g.material as THREE.MeshBasicMaterial).opacity = st.dest ? .55 + .45 * Math.sin(now / 160) : 1; });
-    renderer.render(scene, camera);
+    HULL_MAT.uniforms.w.value.set(LINE_PX * 2 / (cv.clientWidth || 1), LINE_PX * 2 / (cv.clientHeight || 1));
+    if (ps2) {
+      const w = Math.max(1, Math.round(cv.clientWidth / 2)), h = Math.max(1, Math.round(cv.clientHeight / 2));
+      if (rt.width !== w || rt.height !== h) { rt.setSize(w, h); postMat.uniforms.res.value.set(w, h); }
+      renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+    } else renderer.render(scene, camera);
   };
   raf = requestAnimationFrame(loop);
   const pan = (dx: number, dy: number) => { const k = 0.012 / view.zoom; view.x = Math.max(-5 * S, Math.min(5 * S, view.x - dx * k)); view.z = Math.max(-4 * SD, Math.min(4 * SD, view.z - dy * k)); placeCamera(); };
@@ -283,7 +354,7 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
     cancelAnimationFrame(raf); ro.disconnect();
     cv.removeEventListener('click', onClick); cv.removeEventListener('pointermove', onMove); cv.removeEventListener('wheel', onWheel);
     scene.traverse(x => { const mm = x as THREE.Mesh; mm.geometry?.dispose(); for (const mat of ([] as (THREE.Material & { map?: THREE.Texture })[]).concat(mm.material as never ?? [])) { mat.map?.dispose(); mat.dispose?.(); } });
-    renderer.dispose();
+    rt.dispose(); postMat.dispose(); renderer.dispose();
   };
   return { s, pan, dispose };
 }
@@ -291,6 +362,7 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
 export default function Board3D() {
   const game = useGame(s => s.game), me = useGame(s => s.me), sel = useGame(s => s.selected), select = useGame(s => s.select), act = useGame(s => s.act);
   const mapKey = useGame(s => s.game?.map || (s.mode === 'online' ? s.room?.map : s.mapPick) || 'autumn');
+  const style = useGame(s => s.pieceStyle), tag = style === 'wood' ? '' : '-' + style; // piece keys carry the style, so switching it swaps every warrior with the usual pop
   const cv = useRef<HTMLCanvasElement>(null), api = useRef<ReturnType<typeof build> | null>(null), drag = useRef({ moved: false, x: 0, y: 0, down: false });
   const [ready, setReady] = useState(0);
   const acts = useMemo(() => myActions(game, me), [game, me]);
@@ -303,9 +375,10 @@ export default function Board3D() {
     const m = mapKey === 'random' ? E.MAPS.autumn : E.MAPS[mapKey] || MAP;
     api.current = build(cv.current!, m, r => click.current(r), () => drag.current.moved);
     setReady(x => x + 1);
-    loadPieces().then(() => setReady(x => x + 1));
     return () => { api.current?.dispose(); api.current = null; };
   }, [mapKey]);
+  // once a wooden set has loaded its widths are known, so lay the pieces out again
+  useEffect(() => { if (style !== 'animals') loadPieces(style).then(() => setReady(x => x + 1)); }, [style]);
 
   // mirror the game state: rings, pieces, flags
   useEffect(() => {
@@ -318,23 +391,27 @@ export default function Board3D() {
     });
     const want = new Map<string, { make: () => THREE.Object3D; pos: THREE.Vector3; size: number }>(), now = performance.now();
     if (game) MAP.regions.forEach((c, r) => {
-      game.regions[r].b.forEach((b, k) => { const p = slotPos(r, k); want.set(`b-${r}-${k}-${b}`, { make: () => s.make.building(b), pos: V3(p.x, p.y, 0), size: 1.2 }); });
+      // Buildings sit on an arc along the clearing's back-left edge, so the warriors (centred a little front-right) never hide them.
+      game.regions[r].b.forEach((b, k) => {
+        const a = (135 + (k - (c.slots - 1) / 2) * 36) * Math.PI / 180, RAD = .54;
+        want.set(`b-${r}-${k}-${b}`, { make: () => s.make.building(b), pos: V3(c.x, c.y).add(new THREE.Vector3(Math.cos(a) * RAD, 0, -Math.sin(a) * RAD)), size: 1.2 });
+      });
       // Pieces are solid: lay them out in rows by their real widths so none overlaps another or the buildings above.
-      const spots = new Map<string, THREE.Vector3>(), toks = tokenLayout(game, r), MAXW = 1.3, GAP = .03, ROW = .2;
+      const spots = new Map<string, THREE.Vector3>(), toks = tokenLayout(game, r), MAXW = .95, GAP = .03, ROW = .2;
       const rows: { key: string; w: number }[][] = [[]]; let rw = 0;
       for (const t of toks) {
-        const w = PIECE_W[t.f] ?? .3;
+        const w = (style === 'animals' ? lowPolyWidth(t.f) : PIECE_W[style][t.f]) ?? .3;
         if (rw + w > MAXW && rows[rows.length - 1].length) { rows.push([]); rw = 0; }
-        rows[rows.length - 1].push({ key: t.key, w }); rw += w + GAP;
+        rows[rows.length - 1].push({ key: t.key + tag, w }); rw += w + GAP;
       }
-      const ctr = V3(c.x, c.y);
+      const ctr = V3(c.x + 14, c.y + 10);
       rows.forEach((row, i) => {
         let x = ctr.x - (row.reduce((a, q) => a + q.w, 0) + GAP * (row.length - 1)) / 2;
         for (const q of row) { spots.set(q.key, new THREE.Vector3(x + q.w / 2, 0, ctr.z - .1 + i * ROW)); x += q.w + GAP; }
       });
       for (const t of toks) {
-        const at = spots.get(t.key)!;
-        want.set(t.key, { make: () => s.make.critter(t.f), pos: at, size: 1 });
+        const key = t.key + tag, at = spots.get(key)!;
+        want.set(key, { make: () => s.make.critter(t.f, style), pos: at, size: 1 });
         if (t.extra) want.set(`n-${t.key}-${t.extra}`, { make: () => s.make.count(t.extra), pos: at.clone().add(new THREE.Vector3(0, .5, 0)), size: 1 });
       }
       const rl = E.ruler(game, r); if (rl) want.set(`f-${r}-${rl}`, { make: () => s.make.flag(rl), pos: V3(c.x + 56, c.y - 62, 0), size: 1 });
@@ -344,7 +421,7 @@ export default function Board3D() {
       const p = s.pieces.get(k);
       if (p && !p.dying) { p.obj.position.copy(w.pos); continue; }
       if (p) s.board.remove(p.obj);
-      const obj = w.make(); obj.position.copy(w.pos); obj.rotation.y = k.startsWith('b-') ? (k.length * 7 % 5 - 2) * .06 : 0; obj.scale.setScalar(.001); // pieces stay square so their spacing holds
+      const obj = w.make(); if (cel && !k.startsWith('n-')) celify(obj, true); obj.position.copy(w.pos); obj.rotation.y = k.startsWith('b-') ? (k.length * 7 % 5 - 2) * .06 : 0; obj.scale.setScalar(.001); // pieces stay square so their spacing holds
       s.board.add(obj); s.pieces.set(k, { obj, t0: now, size: w.size });
     }
   });
@@ -354,6 +431,10 @@ export default function Board3D() {
   useEffect(() => { api.current?.s.setTime(lightOn ? tp : 'day'); }, [tp, lightOn, ready]);
   const flooded = game?.flooded ?? null;
   useEffect(() => { api.current?.s.setFlood(flooded); }, [flooded, ready]);
+  const cel = useGame(s => s.cel), celOpts = useGame(s => s.celOpts), ps2 = useGame(s => s.ps2);
+  useEffect(() => { api.current?.s.setCel(cel); }, [cel, ready]);
+  useEffect(() => { setCelOpts(celOpts); }, [celOpts]);
+  useEffect(() => { api.current?.s.setPs2(ps2); }, [ps2, ready]);
 
   // battle dice roll onto the board beside the clearing
   const battle = useGame(s => s.battle), k = useGame(s => (s.mode === 'solo' ? { slow: 1.7, normal: 1, fast: 0.5 }[s.speed] : 1));

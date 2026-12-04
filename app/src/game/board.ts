@@ -23,7 +23,7 @@ type Palette = {
 };
 const INK = '#3b2418';
 // Each map's season sets the colors: autumn leaves, spring blossom, golden summer grass, winter snow and pines.
-export const PALETTES: Record<MapKey, Palette> = {
+const PAL0 = {
   autumn: {
     bg: '#9cc4ae', blobs: ['#8db8a2', '#aed0bd'], trees: ['#e8963a', '#d9772b', '#c4582a', '#eab04a', '#b8481f'], treeHi: 'rgba(255,236,190,.35)',
     pathIn: '#efd49a', pathDash: '#c9a45e', riverOut: '#2a3a40', riverIn: '#5f9fb0', riverHi: '#d3ece6',
@@ -49,7 +49,9 @@ export const PALETTES: Record<MapKey, Palette> = {
     pathIn: '#e6cf98', pathDash: '#b89a5a', riverOut: '#2a3a40', riverIn: '#5f9a94', riverHi: '#d0e8e0',
     fill: { meadow: '#e9d48e', marsh: '#b4d4c0', grove: '#c4d494' }, flower: ['#f6eed6', '#c4543c'], pond: '#4e7c76', bush: '#3f6a30', plate: '#f4e8cc',
   },
-};
+} satisfies Record<string, Palette>;
+// the big seasonal maps share their season's colours; the Great Wood mixes all four by corner (see palAt)
+export const PALETTES: Record<MapKey, Palette> = { ...PAL0, bigautumn: PAL0.autumn, bigspring: PAL0.spring, bigsummer: PAL0.summer, bigwinter: PAL0.winter };
 export const boardBg = (k: MapKey) => PALETTES[k].bg;
 
 // Marks for each map's special clearings: blossom trees, the fair tent, snug dens.
@@ -83,9 +85,12 @@ export function terrainSvg(m: MapDef, simple = false): string {
   if (!simple) return paintedSvg(m);
   const P = PALETTES[m.key], R = m.regions, pathOut = '#8a7350';
   const rand = rng(7331), ink = ` stroke="${INK}" stroke-width="2"`;
+  // which palette a spot uses: the map's own, or on the Great Wood the season of that corner
+  const palAt = (x: number, y: number) => m.corners ? PALETTES[m.corners[[0, 1, 3, 2][+(x >= 500) + 2 * +(y >= 388)]]] : P;
   const big = `x="-1500" y="-1500" width="${MAP_W + 3000}" height="${MAP_H + 3000}"`;
   let h = `<rect ${big} fill="${P.bg}"/>`;
-  for (let i = 0; i < 160; i++) h += `<ellipse cx="${-600 + rand() * 2200}" cy="${-500 + rand() * 1800}" rx="${30 + rand() * 60}" ry="${20 + rand() * 40}" fill="${rand() < .5 ? P.blobs[0] : P.blobs[1]}" opacity=".6"/>`;
+  if (m.corners) for (const [x, y] of [[-1500, -1500], [500, -1500], [500, 388], [-1500, 388]]) h += `<rect x="${x}" y="${y}" width="2000" height="1888" fill="${palAt(x, y).bg}"/>`;
+  for (let i = 0; i < 160; i++) h += `<ellipse cx="${-600 + rand() * 2200}" cy="${-500 + rand() * 1800}" rx="${30 + rand() * 60}" ry="${20 + rand() * 40}" fill="${rand() < .5 ? P.blobs[0] : P.blobs[1]}" opacity="${m.corners ? 0 : .6}"/>`;
   // the river runs on past the board edge in the direction it enters and leaves
   const away = (edge: Pt, c: Pt) => { const dx = edge.x - c.x, dy = edge.y - c.y, L = Math.hypot(dx, dy) || 1; return { x: edge.x + dx / L * 600, y: edge.y + dy / L * 600 }; };
   const inC = R[m.riverIn.to], outC = R[m.riverOut.from];
@@ -94,13 +99,13 @@ export function terrainSvg(m: MapDef, simple = false): string {
   const segs: [Pt, Pt, number][] = [];
   riverPaths.forEach(([a, b]) => segs.push([a, b, 30]));
   m.edges.forEach(([a, b]) => { if (!isRiv(a, b)) segs.push([R[a], R[b], 22]); });
-  const trees: { x: number; y: number; r: number; c: string }[] = [];
+  const trees: { x: number; y: number; r: number; c: string; pine?: boolean }[] = [];
   for (let gx = -520; gx < 1540; gx += 30) for (let gy = -440; gy < 1240; gy += 30) {
     const x = gx + rand() * 22, y = gy + rand() * 22;
     if (R.some(c => Math.hypot(c.x - x, c.y - y) < 100)) continue;
     if (segs.some(([a, b, w]) => segDist(x, y, a.x, a.y, b.x, b.y) < w)) continue;
     if (rand() < .18) continue;
-    trees.push({ x, y, r: 12 + rand() * 9, c: P.trees[Math.floor(rand() * 5)] });
+    const tp = palAt(x, y); trees.push({ x, y, r: 12 + rand() * 9, c: tp.trees[Math.floor(rand() * 5)], pine: tp.pine });
   }
   trees.sort((a, b) => a.y - b.y);
   m.edges.forEach(([a, b], i) => {
@@ -110,12 +115,13 @@ export function terrainSvg(m: MapDef, simple = false): string {
   });
   riverPaths.forEach(([a, b], i) => { h += `<path d="${curve(a, b, (i % 2 ? 1 : -1) * 22)}" stroke="${P.riverOut}" stroke-width="32" fill="none" stroke-linecap="round"/>`; });
   riverPaths.forEach(([a, b], i) => { const d = curve(a, b, (i % 2 ? 1 : -1) * 22); h += `<path d="${d}" stroke="${P.riverIn}" stroke-width="27" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${P.riverHi}" stroke-width="2.5" stroke-dasharray="14 18" fill="none" stroke-linecap="round" opacity=".8"/>`; });
-  h += trees.map(t => P.pine
+  h += trees.map(t => t.pine
     // winter: snowy pines
     ? `<path d="M${t.x + 3} ${t.y - t.r * 1.1 + 5} L${t.x + t.r + 3} ${t.y + t.r * .8 + 5} L${t.x - t.r + 3} ${t.y + t.r * .8 + 5}Z" fill="rgba(40,60,70,.22)"/><path d="M${t.x} ${t.y - t.r * 1.2} L${t.x + t.r} ${t.y + t.r * .8} L${t.x - t.r} ${t.y + t.r * .8}Z" fill="${t.c}"${ink} stroke-linejoin="round"/><path d="M${t.x} ${t.y - t.r * 1.2} L${t.x + t.r * .45} ${t.y - t.r * .3} Q${t.x} ${t.y - t.r * .1} ${t.x - t.r * .45} ${t.y - t.r * .3}Z" fill="#fff"/>`
     : `<circle cx="${t.x + 3}" cy="${t.y + 5}" r="${t.r}" fill="rgba(0,0,0,.28)"/><circle cx="${t.x}" cy="${t.y}" r="${t.r}" fill="${t.c}"${ink}/><circle cx="${t.x - t.r / 3}" cy="${t.y - t.r / 3}" r="${t.r / 2.2}" fill="${P.treeHi}"/><path d="M${t.x + t.r * .1} ${t.y + t.r * .55} q${t.r * .3} -${t.r * .15} ${t.r * .5} -${t.r * .5}" stroke="${INK}" stroke-width="1.4" fill="none" stroke-linecap="round"/>`).join('');
-  if (P.snow) for (let i = 0; i < 260; i++) h += `<circle cx="${-500 + rand() * 2000}" cy="${-400 + rand() * 1600}" r="${1 + rand() * 1.6}" fill="#fff" opacity=".9"/>`;
+  if (P.snow || m.corners) for (let i = 0; i < 260; i++) { const x = -500 + rand() * 2000, y = -400 + rand() * 1600; if (palAt(x, y).snow) h += `<circle cx="${x}" cy="${y}" r="${1 + rand() * 1.6}" fill="#fff" opacity=".9"/>`; }
   R.forEach(c => {
+    const P = palAt(c.x, c.y);
     h += `<circle cx="${c.x + 3}" cy="${c.y + 6}" r="76" fill="rgba(0,0,0,.3)"/><circle cx="${c.x}" cy="${c.y}" r="74" fill="${EDGE[c.terrain]}"/><circle cx="${c.x}" cy="${c.y}" r="71" fill="${P.fill[c.terrain]}"/>`;
     for (let k = 0; k < 16; k++) {
       const ang = rand() * Math.PI * 2; if (ang > 1.1 && ang < 2.05) continue;

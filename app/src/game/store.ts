@@ -26,11 +26,16 @@ function makeFlight(prev: State, next: State, f: Faction, from: number, to: numb
   return { id: nextId++, f, ms, paths, leaving: new Set(lift.map(t => t.key)), landing: new Set(land.map(t => t.key)) };
 }
 type Last = Room['last'];
-const NOTABLE = /gain \d+ renown|breed|gather|take wing|collect \d+|toll|ambush|win|run out|prowl|forage|spawn|surface/i;
+const NOTABLE = /gain \d+ victory points?|breed|gather|take wing|collect \d+|toll|ambush|win|run out|prowl|forage|spawn|surface/i;
 let nextId = 1;
 let unsub: (() => void) | null = null;
 let phaseTimer: ReturnType<typeof setTimeout> | undefined;
 export type Speed = 'slow' | 'normal' | 'fast';
+// 3D warriors: the carved wooden pieces, the same pieces faceted (low-poly), or low-poly animal figurines
+export type PieceStyle = 'wood' | 'lowwood' | 'animals';
+const PIECE_STYLES: PieceStyle[] = ['wood', 'lowwood', 'animals'];
+export interface CelOpts { line: 'black' | 'white'; width: number; bands: number } // width: outline thickness in screen pixels
+const CEL0: CelOpts = { line: 'black', width: 3, bands: 3 };
 export type TurnPhase = 'dawn' | 'day' | 'dusk';
 export type Look = 'art' | 'simple' | '3d';
 // The page chrome uses the storybook look for both Artistic and 3D; Simple has its own flat look with dark mode.
@@ -69,7 +74,11 @@ interface GameStore {
   look: Look;
   setLook(l: Look): void;
   setSpeed(s: Speed): void;
+  cel: boolean; setCel(on: boolean): void; // 3D: cel-shaded pieces, buildings and flags (toon ramp + ink outline)
+  celOpts: CelOpts; setCelOpts(o: Partial<CelOpts>): void;
+  ps2: boolean; setPs2(on: boolean): void; // retro filter over the whole game: low resolution, 16-bit colour
   light: boolean; setLight(on: boolean): void; // 3D lighting follows dawn, day and dusk
+  pieceStyle: PieceStyle; setPieceStyle(p: PieceStyle): void;
   cardSize: 'compact' | 'big'; setCardSize(c: 'compact' | 'big'): void; // hand card size (Artistic and 3D)
   turnPhase: TurnPhase; phaseF: Faction | null;
   quit(): void;
@@ -146,7 +155,14 @@ export const useGame = create<GameStore>((set, get) => {
   return {
     speed: (['slow', 'normal', 'fast'] as string[]).includes(ls.get('tw-speed2') || '') ? ls.get('tw-speed2') as Speed : 'normal',
     setSpeed(sp) { set({ speed: sp }); ls.set('tw-speed2', sp); },
+    cel: ls.get('tw-cel') === '1', setCel(on) { set({ cel: on }); ls.set('tw-cel', on ? '1' : '0'); },
+    celOpts: (() => { try { return { ...CEL0, ...JSON.parse(ls.get('tw-cel-opts') || '{}') }; } catch { return CEL0; } })(),
+    setCelOpts(o) { const celOpts = { ...get().celOpts, ...o }; set({ celOpts }); ls.set('tw-cel-opts', JSON.stringify(celOpts)); },
+    ps2: (document.documentElement.dataset.ps2 = ls.get('tw-ps2') === '1' ? '1' : '') === '1',
+    setPs2(on) { set({ ps2: on }); ls.set('tw-ps2', on ? '1' : '0'); document.documentElement.dataset.ps2 = on ? '1' : ''; },
     light: ls.get('tw-light') !== '0', setLight(on) { set({ light: on }); ls.set('tw-light', on ? '1' : '0'); },
+    pieceStyle: (PIECE_STYLES as string[]).includes(ls.get('tw-pieces') || '') ? ls.get('tw-pieces') as PieceStyle : 'wood',
+    setPieceStyle(p) { set({ pieceStyle: p }); ls.set('tw-pieces', p); },
     cardSize: ls.get('tw-cards') === 'big' ? 'big' : 'compact', setCardSize(c) { set({ cardSize: c }); ls.set('tw-cards', c); },
     turnPhase: 'day', phaseF: null,
     look: (['art', 'simple', '3d'] as string[]).includes(ls.get('tw-style') || '') ? ls.get('tw-style') as Look : 'art',

@@ -45,7 +45,7 @@ export function ClearingPopup({ r, anchor }: { r: number; anchor: Element | Virt
       case 'hire': return ['Hire 2 otters', '2 coins'];
       case 'raid': return [`Raid the ${short(a.target!)}`, a.label!.replace(/^.*: /, '')];
       case 'flood': return ['Flood', 'Wet ground until your next turn'];
-      case 'undermine': return [`Undermine the ${short(a.target!)}`, 'Both buildings collapse, +2 renown'];
+      case 'undermine': return [`Undermine the ${short(a.target!)}`, 'Both buildings collapse, +2 victory points'];
       case 'raise': return ['Raise 2 hedgehogs', '1 action'];
       default: return [a.label || a.type, ''];
     }
@@ -63,9 +63,9 @@ export function ClearingPopup({ r, anchor }: { r: number; anchor: Element | Virt
             ))}
           </div>
         )}
-        {MAP.blossoms?.includes(r) && <div className="cpop-rule">🌸 Blossom: in meadow season, whoever rules it gains 2 renown at the end of their turn.</div>}
+        {MAP.blossoms?.includes(r) && <div className="cpop-rule">🌸 Blossom: in meadow season, whoever rules it gains 2 victory points at the end of their turn.</div>}
         {MAP.fair === r && <div className="cpop-rule">🎪 Summer Fair: whoever rules it draws 1 extra card at the end of their turn.</div>}
-        {MAP.oak === r && <div className="cpop-rule">🌳 Elder Oak: whoever rules it gains 1 renown at the end of their turn.</div>}
+        {MAP.oak === r && <div className="cpop-rule">🌳 Elder Oak: whoever rules it gains 1 victory point at the end of their turn.</div>}
         {MAP.dens?.includes(r) && <div className="cpop-rule">❄️ Snug den: no battles can happen here.</div>}
       </Side>
       <Side anchor={anchor} side="right">

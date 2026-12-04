@@ -11,6 +11,8 @@ import { Setup } from './ui/Setup';
 import { TurnPanel } from './ui/TurnPanel';
 import { Guide } from './ui/Guide';
 
+const POSTER = Array.from({ length: 32 }, (_, i) => (i / 31).toFixed(3)).join(' ');
+
 export default function App() {
   const game = useGame(s => s.game), battle = useGame(s => s.battle), aiStep = useGame(s => s.aiStep);
   // AI acts in its Day, and also while it must discard down to its hand limit (shown as Dusk).
@@ -28,6 +30,14 @@ export default function App() {
     <>
       {!simple && <div dangerouslySetInnerHTML={{ __html: INK_SPRITES }} />}
       <div dangerouslySetInnerHTML={{ __html: sprites }} />
+      {/* Retro filter for the UI: sample one pixel per 2×2 block, grow it to fill the block, and cut colour to 5 bits per channel */}
+      <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true"><filter id="ps2px" x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
+        <feFlood x="0" y="0" width="1" height="1" /><feComposite width="2" height="2" /><feTile result="a" />
+        <feComposite in="SourceGraphic" in2="a" operator="in" result="p" /><feOffset dx="1" result="px" />
+        <feMerge result="row"><feMergeNode in="p" /><feMergeNode in="px" /></feMerge><feOffset dy="1" result="py" />
+        <feMerge><feMergeNode in="row" /><feMergeNode in="py" /></feMerge>
+        <feComponentTransfer>{(['R', 'G', 'B'] as const).map(c => { const F = `feFunc${c}` as const; return <F key={c} type="discrete" tableValues={POSTER} />; })}</feComponentTransfer>
+      </filter></svg>
       <Board />
       {game ? <><Hud /><PhaseBar /><Banner /><Feed /><TurnPanel /><Hand /><BattleRoll /></> : mode === 'online' ? <Lobby /> : <Setup />}
       {game && netError && <div className="net-err" role="alert">{netError}</div>}

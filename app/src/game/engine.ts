@@ -26,13 +26,13 @@ export interface Action {
   label?: string; card?: number; region?: number; from?: number; to?: number; target?: Faction; set?: string; max?: number; count?: number;
 }
 export interface RegionDef { name: string; terrain: Terrain; slots: number; x: number; y: number }
-export type MapKey = 'autumn' | 'spring' | 'summer' | 'winter' | 'great';
+export type MapKey = 'autumn' | 'spring' | 'summer' | 'winter' | 'bigautumn' | 'bigspring' | 'bigsummer' | 'bigwinter' | 'great';
 export interface MapDef {
   key: MapKey; name: string; rule: 'blossom' | 'fair' | 'dens' | 'oak' | null; ruleText: string;
   regions: RegionDef[]; edges: [number, number][]; river: [number, number][]; adj: number[][]; riverside: boolean[];
   riverIn: { x: number; y: number; to: number }; riverOut: { from: number; x: number; y: number };
   blossoms?: number[]; fair?: number; dens?: number[]; oak?: number;
-  frame?: { x: number; y: number; w: number; h: number }; players?: [number, number]; decks?: number; rounds?: number; seatBonus?: boolean;
+  frame?: { x: number; y: number; w: number; h: number }; players?: [number, number]; decks?: number; rounds?: number; seatBonus?: boolean; corners?: ('autumn' | 'spring' | 'summer' | 'winter')[];
 }
 export interface FactionDef { name: string; short: string; color: string; critters: number; building: string | null; maxB: number; start: number }
 

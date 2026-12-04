@@ -76,7 +76,7 @@ button:focus-visible, .card:focus-visible, .clr:focus-visible { outline: 3px sol
 .chip-main { min-width: 0; flex: 1; }
 .chip-name { font: 800 15px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chip-stats { display: flex; gap: 4px; overflow: hidden; font-size: 11px; color: var(--muted); }
-/* 6-8 players: the chips get narrow, so drop the name and stats and keep emblem + renown (the chip's title has the name) */
+/* 6-8 players: the chips get narrow, so drop the name and stats and keep emblem + victory points (the chip's title has the name) */
 .chips.many .chip { padding-left: 5px; padding-right: 8px; gap: 4px; }
 .chips.many .chip-main { display: none; }
 .chip-stats span { background: var(--tint); border-radius: 99px; padding: 0 6px; white-space: nowrap; }
@@ -217,6 +217,14 @@ button:focus-visible, .card:focus-visible, .clr:focus-visible { outline: 3px sol
 .settings:popover-open { display: flex; }
 .settings h3 { font-size: 14px; }
 .settings .check { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.settings details.sub { border: 2px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+.settings details.sub summary { font-weight: 800; font-size: 14px; cursor: pointer; }
+.settings details.sub[open] { display: flex; flex-direction: column; gap: 6px; }
+.settings details.sub[open] summary { margin-bottom: 2px; }
+.settings .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+/* Retro filter: the UI is pixelated in 3-px blocks by an SVG filter; the 3D view does its own low-res pass. */
+:root[data-ps2="1"] #root > :not(.board3d), :root[data-ps2="1"] .board3d > :not(canvas) { filter: url(#ps2px); }
+:root[data-ps2="1"] .board3d canvas { image-rendering: pixelated; }
 .help { width: 40px; height: 40px; padding: 0; border-radius: 50%; font: 800 20px var(--display); }
 button.link { border: 0; box-shadow: none; background: none; padding: 0; color: var(--accent); font-weight: 700; text-decoration: underline; }
 button.link:active { transform: none; }
@@ -299,7 +307,9 @@ button.link:active { transform: none; }
 
 /* Random sits in its own column on the left of the factions (spanning both rows) and of the maps */
 @media (min-width: 900px) {
-  .fac-grid.with-random, .map-grid.with-random { grid-template-columns: 150px repeat(4, minmax(0, 1fr)); }
+  .fac-grid.with-random { grid-template-columns: 150px repeat(4, minmax(0, 1fr)); }
+  /* one row for every map card (5 on small maps, 6 on big ones); the cards grow taller instead of wrapping */
+  .map-grid.with-random { grid-template-columns: 150px repeat(calc(var(--cols, 5) - 1), minmax(0, 1fr)); }
   .fac-grid.with-random .random { grid-row: span 2; flex-direction: column; justify-content: center; text-align: center; gap: 10px; }
   .map-grid.with-random > :first-child { text-align: center; align-items: center; }
 }

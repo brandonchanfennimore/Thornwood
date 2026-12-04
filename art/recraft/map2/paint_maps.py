@@ -27,10 +27,6 @@ PAL = {
     'winter': dict(ground=(228, 234, 238), path=(206, 216, 226), river=(152, 184, 200), riverHi=(236, 246, 250),
                    accents=[(240, 244, 248), (214, 226, 234), (182, 52, 62), (226, 236, 242)], flowers=[(255, 255, 255), (182, 52, 62)],
                    pond=(168, 196, 210), reed=(120, 132, 138), grade=(0.97, 1.0, 1.04)),
-    # The Great Wood (5-8 players): the summer canopy graded darker and mossier, an old deep forest.
-    'great': dict(tex='summer', ground=(176, 150, 102), path=(196, 172, 124), river=(98, 146, 140), riverHi=(200, 226, 214),
-                  accents=[(120, 150, 70), (190, 160, 70), (92, 120, 56), (214, 190, 110)], flowers=[(246, 238, 214), (196, 84, 60)],
-                  pond=(78, 124, 118), reed=(92, 98, 48), grade=(0.72, 0.8, 0.7)),
 }
 
 def P(x, y): return ((x - X0) * S, (y - Y0) * S)  # map units -> paint pixels
@@ -63,7 +59,9 @@ def noise(size, blur, rng):
 
 def paint(season):
     global X0, Y0, W, H
-    m, pal, rng = MAPS[season], PAL[season], random.Random(season)
+    m, rng = MAPS[season], random.Random(season)
+    base = season[3:] if season.startswith('big') else season  # bigautumn paints like autumn
+    pal = PAL.get(base) or PAL[m['corners'][0]]
     fr = m.get('frame') or dict(x=-10, y=-14, w=1020, h=790)  # the big map has a bigger frame around the same centre
     X0, Y0, W, H = fr['x'], fr['y'], fr['w'], fr['h']
     size = (W * S, H * S); R = m['regions']
@@ -83,22 +81,41 @@ def paint(season):
     trail = smooth(mask(size, lambda d: [thick(d, p, 20) for p in paths]))
     river = smooth(mask(size, lambda d: [thick(d, p, 40) for p in rivs]))
     open_ = np.maximum(np.maximum(np.asarray(clear), np.asarray(trail)), np.asarray(river)) > 127
+    # corners (the Great Wood): one season per corner (top-left, top-right, bottom-right, bottom-left), blended across a
+    # wavy seam through the middle. wts[s] is each season's per-pixel weight; plain maps have one season at weight 1.
+    corners = m.get('corners')
+    if corners:
+        ys, xs = np.mgrid[0:size[1], 0:size[0]].astype(np.float32) / S
+        xs += X0 + 70 * noise(size, 40 * S, nrng).astype(np.float32); ys += Y0 + 70 * noise(size, 40 * S, nrng).astype(np.float32)
+        wx = 1 / (1 + np.exp(-(xs - 500) / 35)); wy = 1 / (1 + np.exp(-(ys - 388) / 35)); del xs, ys
+        wts = dict(zip(corners, [(1 - wx) * (1 - wy), wx * (1 - wy), wx * wy, (1 - wx) * wy])); del wx, wy
+        palAt = lambda x, y: PAL[corners[(0, 1, 3, 2)[(x >= 500) + 2 * (y >= 388)]]]
+    else:
+        wts = {base: None}; palAt = lambda x, y: pal
+    def col(key):  # a palette colour, per pixel when seasons blend
+        out = 0
+        for sn, w in wts.items():
+            c = np.array(PAL[sn][key], np.float32)
+            out = out + (c if w is None else w[..., None] * c)
+        return out
     # forest: the Recraft canopy texture tiled across the board (one tile is ~250 map units wide)
-    tex = Image.open(os.path.join(HERE, 'src', f"forest-{pal.get('tex', season)}.webp")).convert('RGB')
-    tw = int(250 * S); tex = tex.resize((tw, tw), Image.LANCZOS)
-    forest = Image.new('RGB', size)
-    for ty in range(0, size[1], tw):
-        for tx in range(0, size[0], tw): forest.paste(tex, (tx, ty))
-    f = np.asarray(forest, float) * np.array(pal['grade'])
+    tw = int(250 * S); f = 0
+    for sn, w in wts.items():
+        tex = Image.open(os.path.join(HERE, 'src', f"forest-{PAL[sn].get('tex', sn)}.webp")).convert('RGB').resize((tw, tw), Image.LANCZOS)
+        forest = Image.new('RGB', size)
+        for ty in range(0, size[1], tw):
+            for tx in range(0, size[0], tw): forest.paste(tex, (tx, ty))
+        fs = np.asarray(forest, np.float32) * np.array(PAL[sn]['grade'], np.float32); del forest
+        f = f + (fs if w is None else fs * w[..., None]); del fs
     # ground: mottled earth for clearings and trails
     mot = noise(size, 18 * S, nrng)[..., None]; grain = noise(size, 1.2 * S, nrng)[..., None]
-    ground = np.array(pal['ground'], float) * (1 + .16 * mot + .05 * grain)
-    trailc = np.array(pal['path'], float) * (1 + .1 * mot + .05 * grain)
+    ground = col('ground') * (1 + .16 * mot + .05 * grain)
+    trailc = col('path') * (1 + .1 * mot + .05 * grain)
     img = np.where(open_[..., None], ground, f)
     tr = (np.asarray(trail) > 127) & ~(np.asarray(clear) > 127)
     img = np.where(tr[..., None], trailc, img)
     rv = (np.asarray(river) > 127) & ~(np.asarray(clear) > 127)
-    img = np.where(rv[..., None], np.array(pal['river'], float) * (1 + .08 * mot), img)
+    img = np.where(rv[..., None], col('river') * (1 + .08 * mot), img)
     # the forest casts a soft shadow onto open ground, then an ink line where the trees meet it
     trees = ~open_
     fm = Image.fromarray((trees * 255).astype(np.uint8))
@@ -116,7 +133,7 @@ def paint(season):
         for i in range(2, len(p) - 2, 5):
             (x1, y1), (x2, y2) = p[i], p[i + 2]
             if inside(x1, y1): continue
-            o = rng.uniform(-8, 8); d.line([P(x1, y1 + o), P(x2, y2 + o)], fill=pal['riverHi'], width=int(1.6 * S))
+            o = rng.uniform(-8, 8); d.line([P(x1, y1 + o), P(x2, y2 + o)], fill=palAt(x1, y1)['riverHi'], width=int(1.6 * S))
     # trails: footprint dots
     for p in paths:
         L = 0; prev = p[0]
@@ -129,7 +146,7 @@ def paint(season):
             prev = q
     # clearing details by terrain
     for c in R:
-        cx, cy, t = c['x'], c['y'], c['terrain']
+        cx, cy, t = c['x'], c['y'], c['terrain']; pal = palAt(cx, cy)
         for _ in range(140):  # dirt specks
             a, r = rng.uniform(0, 6.3), CLR_R * math.sqrt(rng.random()) * .85; x, y = cx + math.cos(a) * r, cy + math.sin(a) * r
             k = rng.uniform(.5, 1.2); d.ellipse([*P(x - k, y - k * .7), *P(x + k, y + k * .7)], fill=tuple(int(v * .72) for v in pal['ground']))
