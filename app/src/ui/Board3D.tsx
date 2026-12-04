@@ -55,12 +55,14 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
   const pal = PALETTES[m.key], scene = new THREE.Scene();
   scene.background = new THREE.Color('#241811');
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-  const view = { x: 0, z: 0.3, zoom: 0.9 }; // pulled back a little so the board clears the stats bar and the hand
+  // S: how much bigger this board is than the standard 1020-wide one (the Great Wood is ~1.5×). Table, camera and shadows scale by it.
+  const S = MAP_W / 1020, SD = MAP_H / 790;
+  const view = { x: 0, z: 0.3, zoom: 0.9 / S }; // pulled back a little so the board clears the stats bar and the hand
   const placeCamera = () => { camera.position.set(view.x, 9.7 / view.zoom, 8.0 / view.zoom + view.z); camera.lookAt(view.x, 0, 0.5 + view.z); };
   placeCamera();
   const hemi = new THREE.HemisphereLight('#fff4e0', '#7a6d5c', 0.58); scene.add(hemi);
   const sun = new THREE.DirectionalLight('#fff0d8', 0.62); sun.position.set(-5, 10, 6); sun.castShadow = true;
-  Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 6, bottom: -6, near: 1, far: 30 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008;
+  Object.assign(sun.shadow.camera, { left: -7 * S, right: 7 * S, top: 6 * SD, bottom: -6 * SD, near: 1, far: 30 }); sun.shadow.mapSize.set(S > 1 ? 4096 : 2048, S > 1 ? 4096 : 2048); sun.shadow.bias = -0.0008;
   scene.add(sun);
   const mats: Record<string, THREE.Material> = {};
   const M = (c: string, toon?: boolean) => mats[c + toon] ||= toon ? new THREE.MeshToonMaterial({ color: c }) : new THREE.MeshLambertMaterial({ color: c });
@@ -73,9 +75,9 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
   // The board: the season's painted map (the same picture as the Artistic look) on a thin board lying on a wooden
   // table. Only buildings, pieces and ruler flags stand up from it.
   // Tavern table: painted planks on top, darker rim, four legs down to a dim floor.
-  const planks = new THREE.TextureLoader().load(planksUrl); planks.wrapS = planks.wrapT = THREE.RepeatWrapping; planks.repeat.set(3.4, 2.7); planks.anisotropy = 8;
+  const planks = new THREE.TextureLoader().load(planksUrl); planks.wrapS = planks.wrapT = THREE.RepeatWrapping; planks.repeat.set(3.4 * S, 2.7 * SD); planks.anisotropy = 8;
   const rim = planks.clone(); rim.repeat.set(6, .15); rim.needsUpdate = true;
-  const TW = 13.5, TD = 10.8, TT = .35, side = new THREE.MeshLambertMaterial({ map: rim, color: '#9a8a7a' });
+  const TW = 13.5 * S, TD = 10.8 * SD, TT = .35, side = new THREE.MeshLambertMaterial({ map: rim, color: '#9a8a7a' });
   const table = new THREE.Mesh(new THREE.BoxGeometry(TW, TT, TD), [side, side, new THREE.MeshLambertMaterial({ map: planks }), M('#2a1d14'), side, side]);
   table.position.copy(V3(500, 390, -0.06 - TT / 2)); table.receiveShadow = true; board.add(table);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) board.add(mesh(new THREE.BoxGeometry(.5, 5.1, .5), '#3b2a1c', V3(500 + sx * (TW / 2 - .5) * 100, 390 + sz * (TD / 2 - .5) * 100, -2.9)));
@@ -115,7 +117,7 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
   };
   R.forEach(c => decal(c.name.length * 0.075 + 0.16, 0.22, label(c.name, 640, 110, '800 64px Grandstander, sans-serif', '#2a1a12', pal.plate), V3(c.x, c.y + 86, 0.004)));
   const markTex = (col: string) => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.strokeStyle = '#3b2418'; g.lineWidth = 6; g.beginPath(); g.arc(32, 32, 28, 0, 7); g.fill(); g.stroke(); g.fillStyle = col; g.beginPath(); g.arc(32, 32, 15, 0, 7); g.fill(); return new THREE.CanvasTexture(c); };
-  const marks: [number, string][] = [...(m.blossoms || []).map(r => [r, '#f29bb8'] as [number, string]), ...(m.fair !== undefined ? [[m.fair, '#e2522c'] as [number, string]] : []), ...(m.dens || []).map(r => [r, '#8a6a43'] as [number, string])];
+  const marks: [number, string][] = [...(m.blossoms || []).map(r => [r, '#f29bb8'] as [number, string]), ...(m.fair !== undefined ? [[m.fair, '#e2522c'] as [number, string]] : []), ...(m.dens || []).map(r => [r, '#8a6a43'] as [number, string]), ...(m.oak !== undefined ? [[m.oak, '#5f8a3a'] as [number, string]] : [])];
   for (const [r, col] of marks) decal(0.3, 0.3, markTex(col), V3(R[r].x - 56, R[r].y - 52, 0.005));
   // critters (wooden pieces) and buildings (storybook toys, toon shaded). Front faces the camera (+z).
   const sph = new THREE.SphereGeometry(1, 20, 14), cone = new THREE.ConeGeometry(1, 1, 16), cyl = new THREE.CylinderGeometry(1, 1, 1, 20), box = new THREE.BoxGeometry(1, 1, 1);
@@ -151,7 +153,7 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
   const pick = (e: MouseEvent) => { const b = cv.getBoundingClientRect(); ptr.set((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1); ray.setFromCamera(ptr, camera); const h = ray.intersectObjects(tops)[0]; return h ? (h.object.userData.r as number) : null; };
   const onClick = (e: MouseEvent) => { if (onDrag()) return; const r = pick(e); if (r !== null) onPick(r); };
   const onMove = (e: MouseEvent) => { const r = pick(e); cv.style.cursor = r !== null && rings[r].visible ? 'pointer' : 'grab'; };
-  const onWheel = (e: WheelEvent) => { e.preventDefault(); view.zoom = Math.min(2.6, Math.max(0.55, view.zoom * Math.exp(-e.deltaY * 0.0015))); placeCamera(); };
+  const onWheel = (e: WheelEvent) => { e.preventDefault(); view.zoom = Math.min(2.6, Math.max(0.55 / S, view.zoom * Math.exp(-e.deltaY * 0.0015))); placeCamera(); };
   cv.addEventListener('click', onClick); cv.addEventListener('pointermove', onMove); cv.addEventListener('wheel', onWheel, { passive: false });
   const resize = () => { const w = cv.clientWidth, h = cv.clientHeight; if (w && h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); } };
   const ro = new ResizeObserver(resize); ro.observe(cv); resize();
@@ -276,7 +278,7 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
     renderer.render(scene, camera);
   };
   raf = requestAnimationFrame(loop);
-  const pan = (dx: number, dy: number) => { const k = 0.012 / view.zoom; view.x = Math.max(-5, Math.min(5, view.x - dx * k)); view.z = Math.max(-4, Math.min(4, view.z - dy * k)); placeCamera(); };
+  const pan = (dx: number, dy: number) => { const k = 0.012 / view.zoom; view.x = Math.max(-5 * S, Math.min(5 * S, view.x - dx * k)); view.z = Math.max(-4 * SD, Math.min(4 * SD, view.z - dy * k)); placeCamera(); };
   const dispose = () => {
     cancelAnimationFrame(raf); ro.disconnect();
     cv.removeEventListener('click', onClick); cv.removeEventListener('pointermove', onMove); cv.removeEventListener('wheel', onWheel);

@@ -3,7 +3,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, signInAnonymously } from 'firebase/auth';
 import { doc, getFirestore, onSnapshot, runTransaction, setDoc, type Firestore } from 'firebase/firestore';
-import type { Action, Faction, Level, MapKey, State } from '../game/engine';
+import { seatRange, type Action, type Faction, type Level, type MapKey, type State } from '../game/engine';
 type MapChoice = MapKey | 'random';
 
 // These values are meant to be public; the Firestore rules protect the data.
@@ -61,7 +61,7 @@ export async function joinRoom(code: string, name: string, factions: Faction[]):
       if (g.status !== 'lobby') throw new Error('That game has already started.');
       let seat = g.seats.find(s => s.type === 'open');
       if (!seat) {
-        if (g.seats.length >= 4) throw new Error('That game is full.');
+        if (g.seats.length >= seatRange(g.map)[1]) throw new Error('That game is full.');
         seat = { faction: factions.find(f => !g.seats.some(s => s.faction === f))!, type: 'open' };
         g.seats.push(seat);
       }

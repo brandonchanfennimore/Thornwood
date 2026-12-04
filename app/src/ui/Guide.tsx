@@ -53,13 +53,13 @@ function pages(facs: Faction[], me: Faction | null): Page[] {
   return [
     // Basics
     { mark: 'Basics', t: 'Welcome to Thornwood', h: <>
-      <p className="g-lede">Up to four of eight woodland factions fight over a forest of clearings. Every faction plays by its own rules and earns <b>renown</b> its own way.</p>
+      <p className="g-lede">Two to eight woodland factions fight over a forest of clearings. Every faction plays by its own rules and earns <b>renown</b> its own way.</p>
       <Shot n="board" cap="A game in round 6: badgers (grey), owls (purple), foxes (red) and frogs (green)." />
-      <p>This book covers everything: how a turn works, battles, every card, all eight factions, the four maps and the controls. Turn pages by dragging a corner, clicking a page or pressing the arrow keys. The ribbons on the right jump to a section.</p>
+      <p>This book covers everything: how a turn works, battles, every card, all eight factions, the five maps and the controls. Turn pages by dragging a corner, clicking a page or pressing the arrow keys. The ribbons on the right jump to a section.</p>
     </> },
     { t: 'How to win', h: <>
       <p className="g-lede">The first faction to reach <b>{W} renown</b> wins on the spot, even in the middle of a turn.</p>
-      <p>If nobody gets there, the game ends after round {MR} and the faction with the most renown wins.</p>
+      <p>If nobody gets there, the game ends after round {MR} ({E.MAPS.great.rounds} on the Great Wood) and the faction with the most renown wins.</p>
       <Shot n="chips" cap="The score bar: each faction's renown out of 30, its warriors left in supply, and its buildings." />
       <div className="g-grid">
         <Tile icon={<Icon id="i-star" />} title="Renown comes from">Dusk scoring, building, cards like Forage, destroying buildings in battle and your faction's special moves.</Tile>
@@ -87,7 +87,7 @@ function pages(facs: Faction[], me: Faction | null): Page[] {
       <p><b>Moles</b> are the exception: their tunnels never count toward rule, only their moles do.</p>
     </> },
     { t: 'Rounds and seasons', h: <>
-      <p className="g-lede">A <b>round</b> is every faction taking one turn, in seat order. The game lasts up to {MR} rounds.</p>
+      <p className="g-lede">A <b>round</b> is every faction taking one turn, in seat order. The game lasts up to {MR} rounds ({E.MAPS.great.rounds} on the Great Wood).</p>
       <p>The <b>season</b> changes every round: {gems('meadow')} meadow, {gems('marsh')} marsh, {gems('grove')} grove, then back to meadow. The box at the top right shows the round and season.</p>
       <div className="g-grid">
         <Tile icon={<Emblem f="badger" size={30} />} title="Badgers">Score setts standing in the season's terrain.</Tile>
@@ -188,17 +188,27 @@ function pages(facs: Faction[], me: Faction | null): Page[] {
       </> },
     ]),
     // Maps
-    { mark: 'Maps', t: 'The four maps', h: <>
-      <p className="g-lede">Pick a map on the start screen (or Random). Each has its own layout, river and one special rule.</p>
+    { mark: 'Maps', t: 'The five maps', h: <>
+      <p className="g-lede">Pick a map on the start screen (or Random). Four seasonal maps take 2–4 players; the Great Wood takes 5–8. Each has its own layout, river and one special rule.</p>
       <div className="bk-maps">
         {(['autumn', 'spring'] as const).map(k => <div key={k}><Shot n={`map-${k}`} /><b>{E.MAPS[k].name}</b><small>{E.MAPS[k].ruleText}</small></div>)}
       </div>
     </> },
-    { t: 'The four maps, continued', h: <>
+    { t: 'The seasonal maps, continued', h: <>
       <div className="bk-maps">
         {(['summer', 'winter'] as const).map(k => <div key={k}><Shot n={`map-${k}`} /><b>{E.MAPS[k].name}</b><small>{E.MAPS[k].ruleText}</small></div>)}
       </div>
-      <p>Special clearings (blossoms, the Fairground, dens) carry a round badge on the board. Tap one to read its rule.</p>
+      <p>Special clearings (blossoms, the Fairground, dens, the Elder Oak) carry a round badge on the board. Tap one to read its rule.</p>
+    </> },
+    { t: 'The Great Wood', h: <>
+      <p className="g-lede">The big map, for 5 to 8 players: 24 clearings around the Elder Oak.</p>
+      <Shot n="map-great" cap={E.MAPS.great.name} />
+      <ul className="bk-list">
+        <li><b>Elder Oak:</b> whoever rules the centre clearing at the end of their turn gains 1 renown.</li>
+        <li><b>Two decks</b> are shuffled together, and the game ends after round {E.MAPS.great.rounds} if nobody reaches {W}.</li>
+        <li><b>Seat bonus:</b> the first seat starts on 0 renown, the second on 1, the third on 2 and so on, so a late turn isn't a handicap.</li>
+        <li><b>Big chorus:</b> in games of 5 or more, frogs spawn 1 extra frog at a lily pad each Dawn.</li>
+      </ul>
     </> },
     // Playing
     { mark: 'Playing', t: 'Playing on screen', h: (
@@ -220,7 +230,7 @@ function pages(facs: Faction[], me: Faction | null): Page[] {
       <Shot n="home" cap="The start screen: choose your faction, map, players and AI difficulty." />
       <ul className="bk-list">
         <li><b>Play solo</b> against 1–3 AI factions on Easy, Medium or Hard.</li>
-        <li><b>Play online with friends:</b> create a room, then share its code or invite link. The host can add AI seats for a game of up to 4, then press Start game.</li>
+        <li><b>Play online with friends:</b> create a room, then share its code or invite link. The host can add AI seats (up to 4, or 8 on the Great Wood), then press Start game.</li>
         <li>Open this book any time with the <b>?</b> button.</li>
       </ul>
     </> },

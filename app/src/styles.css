@@ -76,6 +76,9 @@ button:focus-visible, .card:focus-visible, .clr:focus-visible { outline: 3px sol
 .chip-main { min-width: 0; flex: 1; }
 .chip-name { font: 800 15px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chip-stats { display: flex; gap: 4px; overflow: hidden; font-size: 11px; color: var(--muted); }
+/* 6-8 players: the chips get narrow, so drop the name and stats and keep emblem + renown (the chip's title has the name) */
+.chips.many .chip { padding-left: 5px; padding-right: 8px; gap: 4px; }
+.chips.many .chip-main { display: none; }
 .chip-stats span { background: var(--tint); border-radius: 99px; padding: 0 6px; white-space: nowrap; }
 .chip-vp { font: 800 26px/1 var(--display); text-align: right; }
 .chip-vp small { font-size: 12px; color: var(--muted); }

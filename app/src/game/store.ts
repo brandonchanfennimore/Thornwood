@@ -1,7 +1,7 @@
 // One store for the whole game: the engine state, who you are, what's selected on the map, the move feed,
 // and, when playing online, the Firestore room the state lives in.
 import { create } from 'zustand';
-import { AI, E, R, selectMap, type Action, type Battle, type Faction, type Level, type MapKey, type State } from './engine';
+import { AI, E, R, seatRange, selectMap, type Action, type Battle, type Faction, type Level, type MapKey, type State } from './engine';
 import { AI_NAMES, describe } from './text';
 import { tokenLayout } from './board';
 import type { Room, Seat } from '../net/rooms';
@@ -43,7 +43,8 @@ const ls = { get: (k: string) => { try { return localStorage.getItem(k); } catch
 const newGid = () => Math.random().toString(36).slice(2, 10);
 export type MapChoice = MapKey | 'random';
 const pickOne = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
-const resolveMap = (m: MapChoice | undefined): MapKey => (m === 'random' ? pickOne(E.MAP_KEYS) : m || 'autumn');
+// Random picks among the maps made for this many players.
+const resolveMap = (m: MapChoice | undefined, n: number): MapKey => (m === 'random' ? pickOne(E.MAP_KEYS.filter(k => { const [lo, hi] = seatRange(k); return n >= lo && n <= hi; })) : m || 'autumn');
 // Seats set to Random get a faction nobody else picked, decided when the game starts.
 function resolveSeats(seats: Seat[]): Seat[] {
   const taken = new Set(seats.filter(s => !s.random).map(s => s.faction));
@@ -162,7 +163,7 @@ export const useGame = create<GameStore>((set, get) => {
       const others = E.FACTION_KEYS.filter(x => x !== f).sort(() => Math.random() - 0.5).slice(0, players - 1);
       const seats = [f, ...others].sort((a, b) => E.FACTION_KEYS.indexOf(a) - E.FACTION_KEYS.indexOf(b))
         .map(x => ({ faction: x, name: x === f ? 'You' : AI_NAMES[x], ai: x !== f }));
-      const game = E.newGame(seats, resolveMap(get().mapPick));
+      const game = E.newGame(seats, resolveMap(get().mapPick, seats.length));
       set({ mode: 'solo', game, me: f, level, selected: null, feed: [], banner: null, battle: null, guideOpen: firstGame() });
       phases(game, 'dawn');
     },
@@ -207,7 +208,7 @@ export const useGame = create<GameStore>((set, get) => {
     startOnline() {
       const r = get().room; if (!r) return;
       if (r.seats.some(s => s.type === 'open')) return set({ netError: 'Some seats are still open. Wait for friends, switch them to AI, or remove them.' });
-      get().editRoom(g => { g.seats = resolveSeats(g.seats); Object.assign(g, { status: 'playing', gid: newGid(), state: E.newGame(toPlayers(g.seats), resolveMap(g.map)), last: null }); });
+      get().editRoom(g => { g.seats = resolveSeats(g.seats); Object.assign(g, { status: 'playing', gid: newGid(), state: E.newGame(toPlayers(g.seats), resolveMap(g.map, g.seats.length)), last: null }); });
     },
   };
 });

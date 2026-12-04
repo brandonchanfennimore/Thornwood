@@ -2,7 +2,8 @@
 import { E, R, type Faction, type MapDef, type MapKey, type State } from './engine';
 import { INK_BOARD } from './ink';
 
-export const MAP_W = 1020, MAP_H = 790, MAP_X = -10, MAP_Y = -14;
+import { MAP_H, MAP_W, MAP_X, MAP_Y } from './engine';
+export { MAP_H, MAP_W, MAP_X, MAP_Y };
 
 function rng(seed: number) { return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
 function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number) {
@@ -43,6 +44,11 @@ export const PALETTES: Record<MapKey, Palette> = {
     pathIn: '#f7f4ec', pathDash: '#b9c4c8', riverOut: '#5a7484', riverIn: '#cfe7f0', riverHi: '#ffffff',
     fill: { meadow: '#f5f3ea', marsh: '#d5e7ee', grove: '#dfe9de' }, flower: ['#ffffff', '#b3243b'], pond: '#7fa6b8', bush: '#2f5a4a', plate: '#fbfaf5',
   },
+  great: {
+    bg: '#7fa47e', blobs: ['#739a72', '#8daf8a'], trees: ['#4f7d3a', '#3f6a30', '#6d9442', '#2f5a2c', '#5a8a3c'], treeHi: 'rgba(240,250,200,.25)',
+    pathIn: '#e6cf98', pathDash: '#b89a5a', riverOut: '#2a3a40', riverIn: '#5f9a94', riverHi: '#d0e8e0',
+    fill: { meadow: '#e9d48e', marsh: '#b4d4c0', grove: '#c4d494' }, flower: ['#f6eed6', '#c4543c'], pond: '#4e7c76', bush: '#3f6a30', plate: '#f4e8cc',
+  },
 };
 export const boardBg = (k: MapKey) => PALETTES[k].bg;
 
@@ -52,6 +58,7 @@ function ruleMarks(m: MapDef): string {
   let h = '';
   for (const r of m.blossoms || []) { const { x, y } = at(r); h += `<g transform="translate(${x},${y})"><circle r="17" fill="#fff" stroke="${INK}" stroke-width="2"/>${[0, 72, 144, 216, 288].map(a => `<circle cx="${Math.cos(a * Math.PI / 180) * 7}" cy="${Math.sin(a * Math.PI / 180) * 7}" r="5.5" fill="#f29bb8" stroke="${INK}" stroke-width="1"/>`).join('')}<circle r="3.5" fill="#f2c43a"/></g>`; }
   if (m.fair !== undefined) { const { x, y } = at(m.fair); h += `<g transform="translate(${x},${y})"><circle r="17" fill="#fff" stroke="${INK}" stroke-width="2"/><path d="M-11 7 L0 -9 L11 7Z" fill="#e2522c" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/><path d="M-4 7 L0 -9 L4 7" fill="#fff6d0" stroke="${INK}" stroke-width="1"/><path d="M0 -9 L0 -14 L6 -12 L0 -10" fill="#2f7fb5" stroke="${INK}" stroke-width=".8"/></g>`; }
+  if (m.oak !== undefined) { const { x, y } = at(m.oak); h += `<g transform="translate(${x},${y})"><circle r="17" fill="#fff" stroke="${INK}" stroke-width="2"/><path d="M-2 10 L-2 1 M2 10 L2 1" stroke="#6b4a2b" stroke-width="3" stroke-linecap="round"/><path d="M0 -12 C9 -12 12 -5 10 0 C13 4 7 8 2 5 C-1 8 -9 7 -9 2 C-13 -2 -9 -9 -4 -9 C-3 -11 -1 -12 0 -12Z" fill="#5f8a3a" stroke="${INK}" stroke-width="1.5"/><circle cx="4" cy="-3" r="1.8" fill="#c98a3a"/><circle cx="-4" cy="1" r="1.8" fill="#c98a3a"/></g>`; }
   for (const r of m.dens || []) { const { x, y } = at(r); h += `<g transform="translate(${x},${y})"><circle r="17" fill="#fff" stroke="${INK}" stroke-width="2"/><path d="M-11 8 Q-10 -9 0 -9 Q10 -9 11 8Z" fill="#8a6a43" stroke="${INK}" stroke-width="1.5"/><path d="M-5 8 Q-5 -1 0 -1 Q5 -1 5 8Z" fill="#1d1810"/><path d="M-11 -1 Q-6 -12 0 -11 Q6 -12 11 -1 Q5 -6 0 -5 Q-5 -6 -11 -1Z" fill="#fff" stroke="${INK}" stroke-width=".8"/></g>`; }
   return h;
 }

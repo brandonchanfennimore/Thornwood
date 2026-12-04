@@ -65,6 +65,7 @@ export function ClearingPopup({ r, anchor }: { r: number; anchor: Element | Virt
         )}
         {MAP.blossoms?.includes(r) && <div className="cpop-rule">🌸 Blossom: in meadow season, whoever rules it gains 2 renown at the end of their turn.</div>}
         {MAP.fair === r && <div className="cpop-rule">🎪 Summer Fair: whoever rules it draws 1 extra card at the end of their turn.</div>}
+        {MAP.oak === r && <div className="cpop-rule">🌳 Elder Oak: whoever rules it gains 1 renown at the end of their turn.</div>}
         {MAP.dens?.includes(r) && <div className="cpop-rule">❄️ Snug den: no battles can happen here.</div>}
       </Side>
       <Side anchor={anchor} side="right">

@@ -59,6 +59,25 @@
       starts: { badger: 0, rabbit: 12, owl: 10, otter: 2, fox: 6, hedgehog: 7, frog: 11, mole: 1 }, rabbit2: 3,
       dens: [4, 9],
     },
+    // The big map, for 5–8 players. Its frame is larger than the 1020×790 of the others but shares their centre
+    // (500, 388), so boards and the 3D table only scale. Two decks and 14 rounds keep 8-player games moving.
+    great: {
+      name: 'The Great Wood', rule: 'oak', ruleText: 'For 5–8 players. Elder Oak: whoever rules it gains 1 renown at the end of their turn. Later seats start with bonus renown.',
+      frame: { x: -280, y: -192, w: 1560, h: 1160 }, players: [5, 8], decks: 2, rounds: 14, oak: 13, seatBonus: true,
+      regions: [
+        R('Rootmoor', 'grove', 2, -170, -80), R('Foxglove Rise', 'meadow', 1, 90, -100), R('Kingfisher Pool', 'marsh', 2, 350, -70), R('Owlbury Wood', 'grove', 2, 640, -90), R('Sorrel Down', 'meadow', 2, 900, -70), R('Heronmere', 'marsh', 2, 1170, -90),
+        R('Newtwater', 'marsh', 2, -60, 170), R('Ivy Tangle', 'grove', 2, 220, 160), R('Mistle Marsh', 'marsh', 2, 500, 130), R('Acorn Green', 'meadow', 2, 780, 160), R('Blackthorn', 'grove', 1, 1060, 170),
+        R('Barley Lea', 'meadow', 1, -180, 420), R('Lilyford', 'marsh', 2, 120, 400), R('Elder Oak', 'grove', 3, 500, 400), R('Coldbrook', 'marsh', 2, 880, 400), R('Harvest Hill', 'meadow', 2, 1180, 420),
+        R('Hollin Wood', 'grove', 2, -60, 650), R('Millstone Green', 'meadow', 2, 240, 660), R('Weir Pool', 'marsh', 2, 520, 670), R('Yew Hollow', 'grove', 2, 790, 650), R('Cowbell Down', 'meadow', 2, 1060, 660),
+        R('Primrose Lea', 'meadow', 1, 100, 870), R('Sedge Fen', 'marsh', 2, 440, 880), R('Rowan Dell', 'grove', 2, 840, 875),
+      ],
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [0, 6], [1, 6], [1, 7], [2, 7], [2, 8], [3, 8], [3, 9], [4, 9], [4, 10], [5, 10],
+        [6, 7], [7, 8], [8, 9], [9, 10], [6, 11], [6, 12], [7, 12], [7, 13], [8, 13], [9, 13], [9, 14], [10, 14], [10, 15],
+        [11, 12], [12, 13], [13, 14], [14, 15], [11, 16], [12, 16], [12, 17], [13, 18], [14, 19], [14, 20], [15, 20],
+        [16, 17], [17, 18], [18, 19], [19, 20], [16, 21], [17, 21], [17, 22], [18, 22], [19, 23], [20, 23], [21, 22], [22, 23]],
+      river: [[2, 7], [7, 12], [12, 17], [17, 18], [18, 19], [19, 23]], riverIn: { x: 330, y: -206, to: 2 }, riverOut: { from: 23, x: 960, y: 982 },
+      starts: { badger: 15, rabbit: 5, owl: 3, otter: 12, fox: 21, hedgehog: 0, frog: 18, mole: 20 }, rabbit2: 9,
+    },
   };
   const MAP_KEYS = Object.keys(MAPS);
   const COMPILED = {};
@@ -117,14 +136,14 @@
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   }
-  function buildDeck() {
+  function buildDeck(copies = 1) {
     let id = 1; const cards = [];
-    for (const t of TERRAINS) {
+    for (let k = 0; k < copies; k++) for (const t of TERRAINS) {
       for (const [type, n] of [['ambush', 2], ['rally', 3], ['forage', 3], ['hasten', 2], ['provision', 2], ['pickpocket', 2], ['stampede', 1], ['sabotage', 1], ['path', 1], ['arms', 1], ['fortify', 1]]) {
         for (let i = 0; i < n; i++) cards.push({ id: id++, terrain: t, type });
       }
     }
-    for (let i = 0; i < 6; i++) cards.push({ id: id++, terrain: 'moon', type: 'moon' });
+    for (let i = 0; i < 6 * copies; i++) cards.push({ id: id++, terrain: 'moon', type: 'moon' });
     return shuffle(cards);
   }
   const P = (s, f) => s.players.find(p => p.faction === f);
@@ -213,9 +232,10 @@
     use({ map });
     const s = {
       map,
-      players: seats.map(x => ({ faction: x.faction, name: x.name, ai: !!x.ai, renown: 0, hand: [], stone: 0, coins: 0 })),
+      // seatBonus: with 5-8 players the early seats win far more often, so each later seat starts 1 renown further ahead.
+      players: seats.map((x, i) => ({ faction: x.faction, name: x.name, ai: !!x.ai, renown: M.seatBonus ? i : 0, hand: [], stone: 0, coins: 0 })),
       regions: REGIONS.map(() => ({ c: {}, b: [] })),
-      deck: buildDeck(), discard: [], current: 0, round: 1, phase: 'main',
+      deck: buildDeck(M.decks || 1), discard: [], current: 0, round: 1, maxRounds: M.rounds || MAX_ROUNDS, phase: 'main',
       actionsLeft: 0, flags: {}, log: [], winner: null, lastBattle: null, seq: 0,
     };
     for (const p of s.players) {
@@ -266,6 +286,9 @@
     } else if (f === 'frog') {
       s.flooded = null;
       let n = 0; for (let i = 0; i < REGIONS.length; i++) if (buildingsOf(s, i, f) || (REGIONS[i].terrain === 'marsh' && rules(s, f, i))) n += place(s, i, f, 1);
+      // Big chorus: with 5+ players frogs get crowded out of the marshes, so they spawn 1 extra frog at a lily pad.
+      const pad = s.players.length > 4 ? REGIONS.findIndex((_, i) => buildingsOf(s, i, f)) : -1;
+      if (pad >= 0) n += place(s, pad, f, 1);
       s.actionsLeft = 3;
       log(s, `Frogs spawn: +${n} frog${n === 1 ? '' : 's'}.`);
     } else if (f === 'mole') {
@@ -309,6 +332,7 @@
       gain(s, f, n + Math.floor(buildingsOnMap(s, f) / 2), 'tunnels');
     }
     // map rules
+    if (M.rule === 'oak' && rules(s, f, M.oak)) gain(s, f, 1, 'the Elder Oak');
     if (M.rule === 'blossom' && season(s) === 'meadow') gain(s, f, 2 * M.blossoms.filter(r => rules(s, f, r)).length, 'blossoms');
     if (M.rule === 'fair' && rules(s, f, M.fair)) { d++; log(s, `${fname(f)} hold the Summer Fair: +1 card.`); }
     if (s.phase === 'over') return;
@@ -322,7 +346,7 @@
     if (s.winner) return;
     s.current = (s.current + 1) % s.players.length;
     if (s.current === 0) s.round++;
-    if (s.round > MAX_ROUNDS) {
+    if (s.round > (s.maxRounds || MAX_ROUNDS)) {
       const best = s.players.slice().sort((a, b) => b.renown - a.renown)[0];
       s.winner = best.faction; s.phase = 'over';
       log(s, `The seasons run out. ${best.name} (${fname(best.faction)}) win with the most renown.`);

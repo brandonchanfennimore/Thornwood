@@ -17,7 +17,7 @@ export interface Battle {
 }
 export interface State {
   players: Player[]; regions: RegionState[]; deck: Card[]; discard: Card[];
-  map?: MapKey; current: number; round: number; phase: 'main' | 'discard' | 'over'; actionsLeft: number;
+  map?: MapKey; current: number; round: number; maxRounds?: number; phase: 'main' | 'discard' | 'over'; actionsLeft: number;
   flags: Record<string, boolean>; log: string[]; logN?: number; winner: Faction | null; lastBattle: Battle | null; seq: number;
   prey?: Faction | null; flooded?: number | null; // owls' prey this round; the clearing the frogs flooded
 }
@@ -26,12 +26,13 @@ export interface Action {
   label?: string; card?: number; region?: number; from?: number; to?: number; target?: Faction; set?: string; max?: number; count?: number;
 }
 export interface RegionDef { name: string; terrain: Terrain; slots: number; x: number; y: number }
-export type MapKey = 'autumn' | 'spring' | 'summer' | 'winter';
+export type MapKey = 'autumn' | 'spring' | 'summer' | 'winter' | 'great';
 export interface MapDef {
-  key: MapKey; name: string; rule: 'blossom' | 'fair' | 'dens' | null; ruleText: string;
+  key: MapKey; name: string; rule: 'blossom' | 'fair' | 'dens' | 'oak' | null; ruleText: string;
   regions: RegionDef[]; edges: [number, number][]; river: [number, number][]; adj: number[][]; riverside: boolean[];
   riverIn: { x: number; y: number; to: number }; riverOut: { from: number; x: number; y: number };
-  blossoms?: number[]; fair?: number; dens?: number[];
+  blossoms?: number[]; fair?: number; dens?: number[]; oak?: number;
+  frame?: { x: number; y: number; w: number; h: number }; players?: [number, number]; decks?: number; rounds?: number; seatBonus?: boolean;
 }
 export interface FactionDef { name: string; short: string; color: string; critters: number; building: string | null; maxB: number; start: number }
 
@@ -64,4 +65,12 @@ export const AI = w.ThornAI;
 // the start screen) changes, and the UI reads MAP and R directly. ES module bindings are live, so importers see the switch.
 export let MAP: MapDef = E.MAPS.autumn;
 export let R: RegionDef[] = MAP.regions;
-export function selectMap(key: MapKey | undefined) { const m = E.MAPS[key || 'autumn'] || E.MAPS.autumn; if (m !== MAP) { MAP = m; R = m.regions; } }
+// How many players a map takes: small maps 2–4, the Great Wood 5–8. A random map takes any count from 2 to 8.
+export const seatRange = (k?: string): [number, number] => k === 'random' ? [2, 8] : E.MAPS[(k || 'autumn') as MapKey]?.players || [2, 4];
+// The painted board's frame in map units. The small maps share 1020×790; the Great Wood is bigger around the same centre.
+const frameOf = (m: MapDef) => m.frame || { x: -10, y: -14, w: 1020, h: 790 };
+export let MAP_X = -10, MAP_Y = -14, MAP_W = 1020, MAP_H = 790;
+export function selectMap(key: MapKey | undefined) {
+  const m = E.MAPS[key || 'autumn'] || E.MAPS.autumn;
+  if (m !== MAP) { MAP = m; R = m.regions; ({ x: MAP_X, y: MAP_Y, w: MAP_W, h: MAP_H } = frameOf(m)); }
+}

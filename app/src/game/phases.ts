@@ -62,7 +62,7 @@ export const PHASES: Record<Faction, FactionGuide> = {
   frog: {
     tag: 'A marsh choir. Leap across wet ground, flood the land and link a long chain of clearings.',
     perk: 'Leap: frogs jump up to 2 clearings into any marsh or riverside clearing, ignoring rule.',
-    dawn: [['', 'Spawn', 'automatic', 'Add 1 frog at every lily pad and in every marsh clearing you rule.']],
+    dawn: [['', 'Spawn', 'automatic', 'Add 1 frog at every lily pad and in every marsh clearing you rule. With 5+ players, add 1 more frog at a lily pad.']],
     dayNote: 'You have 3 actions.',
     day: [['move', 'Move or leap', '1 action', 'Move to an adjacent clearing (you must rule one end), or leap up to 2 clearings into a marsh or riverside clearing.'], FIGHT, ['flood', 'Flood', '1 action · once per turn', 'A clearing next to one of your lily pads turns wet (marsh) until your next turn.'], ['build', 'Float a lily pad', '1 action + matching card', 'In a wet clearing (marsh, riverside or flooded) you rule that has a free slot. Gain 1 renown.'], CARDS],
     dusk: [['', 'Sing in chorus', '', 'Gain 1 renown for every clearing in your largest group of connected clearings you rule.'], DRAW1, ...DUSK_END],

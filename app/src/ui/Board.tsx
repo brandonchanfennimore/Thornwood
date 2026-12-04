@@ -35,7 +35,7 @@ function Board2D() {
     fit();
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
-  }, []);
+  }, [mapKey]); // the Great Wood's board is bigger, so refit when the map changes
 
   // Pan and zoom. A drag only starts after 5px, so a plain click still reaches the clearing under the pointer.
   const ptrs = useRef(new Map<number, { x: number; y: number }>());

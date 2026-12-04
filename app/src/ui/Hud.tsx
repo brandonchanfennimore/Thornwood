@@ -27,11 +27,11 @@ export function Hud() {
   return (
     <div className="hud">
       <button className="brand" onClick={() => { if (confirm('Leave this game?')) quit(); }} title="Leave game"><Logo /></button>
-      <div className="chips">
+      <div className={`chips${game.players.length > 5 ? ' many' : ''}`}>
         {game.players.map((p, i) => {
           const tot = E.FACTIONS[p.faction].critters, cur = i === game.current && game.phase !== 'over';
           return (
-            <div key={p.faction} className={`chip${cur ? ' cur' : ''}`} style={{ '--pc': E.FACTIONS[p.faction].color } as React.CSSProperties}>
+            <div key={p.faction} className={`chip${cur ? ' cur' : ''}`} title={`${p.name}: ${E.FACTIONS[p.faction].name}`} style={{ '--pc': E.FACTIONS[p.faction].color } as React.CSSProperties}>
               <Emblem f={p.faction} size={38} />
               <div className="chip-main">
                 <div className="chip-name">{p.name}</div>

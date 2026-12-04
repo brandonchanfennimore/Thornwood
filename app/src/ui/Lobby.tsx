@@ -1,7 +1,7 @@
 // Room lobby: share the code, choose factions, fill seats with AI, then the host starts the game.
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { E, type Faction, type Level } from '../game/engine';
+import { E, seatRange, type Faction, type Level } from '../game/engine';
 import { isHost, useGame } from '../game/store';
 import { AI_NAMES } from '../game/text';
 import { Emblem, RandomEmblem } from './Emblem';
@@ -54,9 +54,9 @@ export function Lobby() {
         </div>
         <div><span className="lbl">Map</span><MapPicker value={room.map || 'autumn'} disabled={!host} onChange={k => editRoom(g => { g.map = k; })} /></div>
         {host && <div className="setup-row">
-          <button disabled={room.seats.length >= 4} onClick={() => editRoom(g => { g.seats.push({ type: 'ai', faction: E.FACTION_KEYS.find(f => !g.seats.some(x => x.faction === f))! }); })}>+ Add a seat</button>
+          <button disabled={room.seats.length >= seatRange(room.map)[1]} onClick={() => editRoom(g => { g.seats.push({ type: 'ai', faction: E.FACTION_KEYS.find(f => !g.seats.some(x => x.faction === f))! }); })}>+ Add a seat</button>
           <div><span className="lbl">AI difficulty</span><div className="seg">{(['easy', 'medium', 'hard'] as const).map(x => <button key={x} className={(room.level || 'medium') === x ? 'on' : ''} onClick={() => editRoom(g => { g.level = x as Level; })}>{x[0].toUpperCase() + x.slice(1)}</button>)}</div></div>
-          <button className="primary big" onClick={startOnline}>Start game</button>
+          <button className="primary big" disabled={room.seats.length < seatRange(room.map)[0] || room.seats.length > seatRange(room.map)[1]} title={room.seats.length < seatRange(room.map)[0] ? `This map needs at least ${seatRange(room.map)[0]} players` : undefined} onClick={startOnline}>Start game</button>
         </div>}
         <p className="err" role="alert">{netError}</p>
         <button className="ghost" onClick={quit}>Leave room</button>

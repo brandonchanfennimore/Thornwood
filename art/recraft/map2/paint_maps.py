@@ -27,6 +27,10 @@ PAL = {
     'winter': dict(ground=(228, 234, 238), path=(206, 216, 226), river=(152, 184, 200), riverHi=(236, 246, 250),
                    accents=[(240, 244, 248), (214, 226, 234), (182, 52, 62), (226, 236, 242)], flowers=[(255, 255, 255), (182, 52, 62)],
                    pond=(168, 196, 210), reed=(120, 132, 138), grade=(0.97, 1.0, 1.04)),
+    # The Great Wood (5-8 players): the summer canopy graded darker and mossier, an old deep forest.
+    'great': dict(tex='summer', ground=(176, 150, 102), path=(196, 172, 124), river=(98, 146, 140), riverHi=(200, 226, 214),
+                  accents=[(120, 150, 70), (190, 160, 70), (92, 120, 56), (214, 190, 110)], flowers=[(246, 238, 214), (196, 84, 60)],
+                  pond=(78, 124, 118), reed=(92, 98, 48), grade=(0.72, 0.8, 0.7)),
 }
 
 def P(x, y): return ((x - X0) * S, (y - Y0) * S)  # map units -> paint pixels
@@ -58,7 +62,10 @@ def noise(size, blur, rng):
     return np.asarray(n.filter(ImageFilter.GaussianBlur(blur)), float) / 255 - .5
 
 def paint(season):
+    global X0, Y0, W, H
     m, pal, rng = MAPS[season], PAL[season], random.Random(season)
+    fr = m.get('frame') or dict(x=-10, y=-14, w=1020, h=790)  # the big map has a bigger frame around the same centre
+    X0, Y0, W, H = fr['x'], fr['y'], fr['w'], fr['h']
     size = (W * S, H * S); R = m['regions']
     nrng = np.random.default_rng(len(season))
     # where things are: each clearing gets an organic edge
@@ -77,7 +84,7 @@ def paint(season):
     river = smooth(mask(size, lambda d: [thick(d, p, 40) for p in rivs]))
     open_ = np.maximum(np.maximum(np.asarray(clear), np.asarray(trail)), np.asarray(river)) > 127
     # forest: the Recraft canopy texture tiled across the board (one tile is ~250 map units wide)
-    tex = Image.open(os.path.join(HERE, 'src', f'forest-{season}.webp')).convert('RGB')
+    tex = Image.open(os.path.join(HERE, 'src', f"forest-{pal.get('tex', season)}.webp")).convert('RGB')
     tw = int(250 * S); tex = tex.resize((tw, tw), Image.LANCZOS)
     forest = Image.new('RGB', size)
     for ty in range(0, size[1], tw):
