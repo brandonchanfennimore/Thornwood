@@ -5,7 +5,7 @@ import '../rules/ai.js';
 
 export type Faction = 'badger' | 'rabbit' | 'owl' | 'otter' | 'fox' | 'hedgehog' | 'frog' | 'mole';
 export type Terrain = 'meadow' | 'marsh' | 'grove';
-export type CardType = 'ambush' | 'rally' | 'forage' | 'hasten' | 'provision' | 'moon';
+export type CardType = 'ambush' | 'rally' | 'forage' | 'hasten' | 'provision' | 'moon' | 'pickpocket' | 'stampede' | 'sabotage' | 'path' | 'arms' | 'fortify';
 export type Level = 'easy' | 'medium' | 'hard';
 
 export interface Card { id: number; terrain: Terrain | 'moon'; type: CardType }

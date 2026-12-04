@@ -69,6 +69,7 @@ interface GameStore {
   setLook(l: Look): void;
   setSpeed(s: Speed): void;
   light: boolean; setLight(on: boolean): void; // 3D lighting follows dawn, day and dusk
+  cardSize: 'compact' | 'big'; setCardSize(c: 'compact' | 'big'): void; // hand card size (Artistic and 3D)
   turnPhase: TurnPhase; phaseF: Faction | null;
   quit(): void;
   act(a: Action): void;
@@ -145,6 +146,7 @@ export const useGame = create<GameStore>((set, get) => {
     speed: (['slow', 'normal', 'fast'] as string[]).includes(ls.get('tw-speed2') || '') ? ls.get('tw-speed2') as Speed : 'normal',
     setSpeed(sp) { set({ speed: sp }); ls.set('tw-speed2', sp); },
     light: ls.get('tw-light') !== '0', setLight(on) { set({ light: on }); ls.set('tw-light', on ? '1' : '0'); },
+    cardSize: ls.get('tw-cards') === 'big' ? 'big' : 'compact', setCardSize(c) { set({ cardSize: c }); ls.set('tw-cards', c); },
     turnPhase: 'day', phaseF: null,
     look: (['art', 'simple', '3d'] as string[]).includes(ls.get('tw-style') || '') ? ls.get('tw-style') as Look : 'art',
     setLook(l) { set({ look: l }); ls.set('tw-style', l); applyLook(l); },

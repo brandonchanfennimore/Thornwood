@@ -104,6 +104,12 @@
     hasten:    { name: 'Hasten',    text: '+1 action this turn (otters: +2 coins).' },
     provision: { name: 'Provision', text: 'Draw 2 cards.' },
     moon:      { name: 'Moonlight', text: 'Wild: pays any terrain cost. Play it to draw 1 card and get +1 action (otters: +1 coin).' },
+    pickpocket:{ name: 'Pickpocket', text: 'In a matching region you share with a rival, take a random card from their hand.' },
+    stampede:  { name: 'Stampede',  text: 'In a matching region where you have 3 or more critters, remove every other critter there. You lose 2.' },
+    sabotage:  { name: 'Sabotage',  text: 'In a matching region where you have a critter, destroy one rival building (+1 renown).' },
+    path:      { name: 'Secret Path', text: 'This turn, your next move from a matching region may go to any region and costs nothing.' },
+    arms:      { name: 'Call to Arms', text: 'Place 1 critter in every matching region you rule.' },
+    fortify:   { name: 'Fortify',   text: 'Until your next turn, you take 1 fewer hit in every battle in matching regions.' },
   };
 
   // ---------- helpers ----------
@@ -114,7 +120,7 @@
   function buildDeck() {
     let id = 1; const cards = [];
     for (const t of TERRAINS) {
-      for (const [type, n] of [['ambush', 2], ['rally', 3], ['forage', 3], ['hasten', 2], ['provision', 2]]) {
+      for (const [type, n] of [['ambush', 2], ['rally', 3], ['forage', 3], ['hasten', 2], ['provision', 2], ['pickpocket', 2], ['stampede', 1], ['sabotage', 1], ['path', 1], ['arms', 1], ['fortify', 1]]) {
         for (let i = 0; i < n; i++) cards.push({ id: id++, terrain: t, type });
       }
     }
@@ -229,6 +235,7 @@
   function startTurn(s) {
     const p = s.players[s.current], f = p.faction;
     s.flags = {}; s.phase = 'main'; s.actionsLeft = 0;
+    if (s.fortify) delete s.fortify[f];
     log(s, `— Round ${s.round} (${season(s)} season): ${p.name}'s turn (${fname(f)}) —`);
     if (f === 'badger') {
       const n = buildingsOnMap(s, f); p.stone = Math.min(10, p.stone + n); s.actionsLeft = 3;
@@ -341,14 +348,29 @@
       }
       if (c.type === 'hasten') out.push({ type: 'card', card: c.id, label: `Play ${nm}: ${f === 'otter' ? '+2 coins' : '+1 action'}` });
       if (c.type === 'provision') out.push({ type: 'card', card: c.id, label: `Play ${nm}: draw 2` });
+      const inT = r => REGIONS[r].terrain === c.terrain;
+      if (c.type === 'pickpocket') for (let r = 0; r < N; r++) if (inT(r) && pieces(s, r, f)) for (const q of s.players)
+        if (q.faction !== f && q.hand.length && pieces(s, r, q.faction)) out.push({ type: 'card', card: c.id, region: r, target: q.faction, label: `Play ${nm}: rob the ${fname(q.faction)} in ${RN(r)}` });
+      if (c.type === 'stampede') for (let r = 0; r < N; r++) if (inT(r) && critters(s, r, f) >= 3 && s.players.some(q => q.faction !== f && critters(s, r, q.faction)))
+        out.push({ type: 'card', card: c.id, region: r, label: `Play ${nm} in ${RN(r)}` });
+      if (c.type === 'sabotage') for (let r = 0; r < N; r++) if (inT(r) && critters(s, r, f)) for (const q of s.players)
+        if (q.faction !== f && buildingsOf(s, r, q.faction)) out.push({ type: 'card', card: c.id, region: r, target: q.faction, label: `Play ${nm}: wreck a ${FACTIONS[q.faction].building} in ${RN(r)}` });
+      if (c.type === 'path' && !s.flags.path) out.push({ type: 'card', card: c.id, label: `Play ${nm}: next ${c.terrain} move goes anywhere` });
+      if (c.type === 'arms' && supply(s, f) > 0 && ruledCount(s, f, c.terrain)) out.push({ type: 'card', card: c.id, label: `Play ${nm}: +1 in each ${c.terrain} you rule` });
+      if (c.type === 'fortify' && !(s.fortify && s.fortify[f])) out.push({ type: 'card', card: c.id, label: `Play ${nm}: block 1 hit in ${c.terrain}` });
       if (c.type === 'moon') out.push({ type: 'card', card: c.id, label: `Play ${nm}: draw 1, ${f === 'otter' ? '+1 coin' : '+1 action'}` });
       if (f === 'badger' && p.stone < 10) out.push({ type: 'quarry', card: c.id, label: `Quarry: discard ${nm} for 1 stone` });
       if (f === 'otter' && p.coins < 12) out.push({ type: 'trade', card: c.id, label: `Trade: sell ${nm} for 1 coin` });
     }
 
+    const pathT = s.flags.path;
+    if (pathT) for (let r = 0; r < N; r++) {
+      const n = critters(s, r, f); if (!n || REGIONS[r].terrain !== pathT) continue;
+      for (let d = 0; d < N; d++) if (d !== r) out.push({ type: 'move', from: r, to: d, max: n, secret: true, label: `Secret path ${RN(r)} → ${RN(d)}` });
+    }
     if (canPay(s, p, 'move')) {
       for (let r = 0; r < N; r++) {
-        const n = critters(s, r, f); if (!n) continue;
+        const n = critters(s, r, f); if (!n || (pathT && REGIONS[r].terrain === pathT)) continue;
         const free = new Set();   // destinations reached without needing rule
         if (f === 'frog') within2(r).filter(wet).forEach(d => free.add(d));
         if (f === 'mole' && buildingsOf(s, r, f)) for (let d = 0; d < N; d++) if (d !== r && buildingsOf(s, d, f)) free.add(d);
@@ -431,6 +453,18 @@
         if (c.type === 'rally') { const n = place(s, a.region, f, f === 'owl' ? 1 : 2); log(s, `+${n} ${fname(f)} in ${RN(a.region)}.`); }
         if (c.type === 'hasten') { if (f === 'otter') p.coins = Math.min(12, p.coins + 2); else s.actionsLeft++; }
         if (c.type === 'provision') draw(s, p, 2);
+        if (c.type === 'pickpocket') {
+          const q = P(s, a.target), [got] = q.hand.splice(Math.floor(Math.random() * q.hand.length), 1);
+          p.hand.push(got); log(s, `${fname(f)} pick the ${fname(a.target)}'s pocket in ${RN(a.region)}.`);
+        }
+        if (c.type === 'stampede') {
+          let n = 0; for (const q of s.players) if (q.faction !== f) { n += critters(s, a.region, q.faction); s.regions[a.region].c[q.faction] = 0; }
+          s.regions[a.region].c[f] -= 2; log(s, `${fname(f)} stampede through ${RN(a.region)}: ${n} critters flee, ${fname(f)} lose 2.`);
+        }
+        if (c.type === 'sabotage') { const R = s.regions[a.region]; R.b.splice(R.b.indexOf(a.target), 1); log(s, `${fname(f)} sabotage a ${FACTIONS[a.target].building} in ${RN(a.region)}.`); gain(s, f, 1, 'sabotage'); }
+        if (c.type === 'path') s.flags.path = c.terrain;
+        if (c.type === 'arms') { let n = 0; for (let r = 0; r < REGIONS.length; r++) if (REGIONS[r].terrain === c.terrain && rules(s, f, r)) n += place(s, r, f, 1); log(s, `${fname(f)} answer the call: +${n}.`); }
+        if (c.type === 'fortify') { s.fortify = { ...(s.fortify || {}), [f]: c.terrain }; log(s, `${fname(f)} fortify every ${c.terrain}.`); }
         if (c.type === 'moon') { draw(s, p, 1); if (f === 'otter') p.coins = Math.min(12, p.coins + 1); else s.actionsLeft++; }
         break;
       }
@@ -438,7 +472,7 @@
       case 'trade': { const c = takeCard(s, p, a.card); p.coins++; log(s, `Otters sell ${cardName(c)} for 1 coin.`); break; }
       case 'move': {
         const n = Math.max(1, Math.min(m.max, Math.floor(Number(a.count) || m.max)));
-        pay(s, p, 'move');
+        if (m.secret) { s.flags.path = null; log(s, `${fname(f)} take a secret path.`); } else pay(s, p, 'move');
         s.regions[a.from].c[f] -= n; s.regions[a.to].c[f] = critters(s, a.to, f) + n;
         log(s, `${fname(f)} move ${n} from ${RN(a.from)} to ${RN(a.to)}.`);
         if (f !== 'otter' && buildingsOf(s, a.to, 'otter') && P(s, 'otter')) {
@@ -489,6 +523,7 @@
   // ---------- battle ----------
   function removeHits(s, f, r, hits, by, hunting) {
     const R = s.regions[r]; let rc = 0, rb = 0;
+    if (hits > 0 && s.fortify && s.fortify[f] === REGIONS[r].terrain) { hits--; log(s, `${fname(f)} are fortified: 1 hit blocked.`); }
     while (hits > 0 && (R.c[f] || 0) > 0) { R.c[f]--; hits--; rc++; }
     while (hits > 0) { const i = R.b.indexOf(f); if (i < 0) break; R.b.splice(i, 1); hits--; rb++; }
     let why = [];

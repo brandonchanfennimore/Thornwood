@@ -2,7 +2,7 @@
 (function (root) {
 const E = (typeof module !== 'undefined' && module.exports) ? require('./engine.js') : root.Engine;
 
-const KEEP = { moon: 5, ambush: 4, forage: 3, rally: 2, provision: 2, hasten: 1 };
+const KEEP = { moon: 5, ambush: 4, forage: 3, rally: 2, provision: 2, hasten: 1, pickpocket: 3, stampede: 4, sabotage: 4, path: 1, arms: 2, fortify: 2 };
 
 function enemyNear(s, f, r) {
   let n = 0;
@@ -23,6 +23,12 @@ function scoreAction(s, f, a) {
       if (card.type === 'moon') return canAct ? 2 : 1.5;
       if (card.type === 'hasten') return 3;
       if (card.type === 'rally') return 2.5 + (E.buildingsOf(s, a.region, f) ? 1.5 : 0) + Math.min(2, enemyNear(s, f, a.region) * 0.4) + (f === 'rabbit' && R[a.region].terrain === E.season(s) ? 1.5 : 0);
+      if (card.type === 'pickpocket') return 4 + Math.min(2, E.P(s, a.target).hand.length * 0.4);
+      if (card.type === 'stampede') { let n = 0; for (const q of s.players) if (q.faction !== f) n += E.critters(s, a.region, q.faction); return 1 + n * 1.3 - 1.6; }
+      if (card.type === 'sabotage') return 9;
+      if (card.type === 'arms') { let n = 0; for (let r = 0; r < R.length; r++) if (R[r].terrain === card.terrain && E.rules(s, f, r)) n++; return 2 + Math.min(n, E.supply(s, f)) * 1.2; }
+      if (card.type === 'fortify') return 2.5;
+      if (card.type === 'path') return 1.5;
       return 1;
     case 'quarry': {
       const nb = E.buildingsOnMap(s, f);

@@ -20,6 +20,31 @@ export const CARD_TEXT: Record<Card['type'], string> = {
   hasten: '+1 action this turn (otters: +2 coins).',
   provision: 'Draw 2 cards.',
   moon: 'Pays any terrain cost. Play it to draw 1 and get +1 action.',
+  pickpocket: 'Take a random card from a rival in a matching clearing you share.',
+  stampede: 'Where you have 3+ critters in a matching clearing, remove every other critter. You lose 2.',
+  sabotage: 'Destroy a rival building in a matching clearing where you have a critter. +1 renown.',
+  path: 'Your next move this turn from a matching clearing goes anywhere, free.',
+  arms: '+1 critter in every matching clearing you rule.',
+  fortify: 'Until your next turn, take 1 fewer hit in battles in matching clearings.',
+};
+// The tag in the corner of the hand-drawn card, and the italic line at its foot.
+export const CARD_KIND: Record<Card['type'], 'strike' | 'ploy' | 'wild'> = {
+  ambush: 'strike', pickpocket: 'strike', stampede: 'strike', sabotage: 'strike',
+  rally: 'ploy', forage: 'ploy', hasten: 'ploy', provision: 'ploy', path: 'ploy', arms: 'ploy', fortify: 'ploy', moon: 'wild',
+};
+export const CARD_FLAVOR: Record<Card['type'], string> = {
+  ambush: 'They never look up at the branches.',
+  rally: 'Many paws make light work.',
+  forage: 'A full larder wins long winters.',
+  hasten: 'No time for tea!',
+  provision: 'Letters from home, and a map or two.',
+  moon: 'Under the moon, every path is open.',
+  pickpocket: '"Light paws, heavy pockets."',
+  stampede: 'The ground shook. Then it was quiet.',
+  sabotage: '"Who left this here, then?"',
+  path: 'Every old hedge hides a door.',
+  arms: 'One horn, and the reeds stand up.',
+  fortify: 'Bark is thicker than you think.',
 };
 export const short = (f: Faction) => E.FACTIONS[f].short;
 
