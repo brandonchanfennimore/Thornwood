@@ -223,7 +223,7 @@ button:focus-visible, .card:focus-visible, .clr:focus-visible { outline: 3px sol
 .settings details.sub[open] summary { margin-bottom: 2px; }
 .settings .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
 /* Retro filter: the UI is pixelated in 3-px blocks by an SVG filter; the 3D view does its own low-res pass. */
-:root[data-ps2="1"] #root > :not(.board3d), :root[data-ps2="1"] .board3d > :not(canvas) { filter: url(#ps2px); }
+:root[data-ps2="1"] #root > :not(.board3d), :root[data-ps2="1"] .board3d > :not(canvas), :root[data-ps2="1"] [popover] { filter: url(#ps2px); }
 :root[data-ps2="1"] .board3d canvas { image-rendering: pixelated; }
 .help { width: 40px; height: 40px; padding: 0; border-radius: 50%; font: 800 20px var(--display); }
 button.link { border: 0; box-shadow: none; background: none; padding: 0; color: var(--accent); font-weight: 700; text-decoration: underline; }

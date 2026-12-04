@@ -43,7 +43,7 @@ const TOON = new WeakMap<THREE.Material, THREE.MeshToonMaterial>(), TOONS = new 
 const HULL_MAT = new THREE.ShaderMaterial({
   side: THREE.BackSide, uniforms: { w: { value: new THREE.Vector2() }, color: { value: new THREE.Color() } },
   vertexShader: `uniform vec2 w; void main() { vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    vec2 d = (projectionMatrix * vec4(normalize(normalMatrix * normal), 0.0)).xy; p.xy += (length(d) > 0.0 ? normalize(d) : d) * w * p.w; gl_Position = p; }`,
+    vec2 d = (projectionMatrix * vec4(normalize(normalMatrix * normal), 0.0)).xy; p.xy += (length(d) > 0.0 ? normalize(d) : d) * w * p.w; p.z += .0015 * p.w; gl_Position = p; }`,
   fragmentShader: 'uniform vec3 color; void main() { gl_FragColor = vec4(color, 1.0); }',
 });
 /** Apply the Settings' cel options: outline colour and width (screen px), number of shading tones. */
