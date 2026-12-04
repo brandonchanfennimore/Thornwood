@@ -1,0 +1,108 @@
+/* The 3D How to Play book (Book.tsx). Everything on the hinge chain keeps preserve-3d; overflow and filters are
+   kept to the leaf faces, because either one flattens 3D for everything inside it. */
+.bk-back { position: fixed; inset: 0; z-index: 90; background: radial-gradient(ellipse at 50% 60%, rgba(42, 26, 18, .6), rgba(20, 12, 8, .85)); display: grid; place-items: center; overflow: hidden; }
+.bk-stage { display: flex; flex-direction: column; align-items: center; gap: 14px; perspective: 3200px; perspective-origin: 50% 30%; }
+.bk-fit, .bk-scale { transform-style: preserve-3d; }
+.bk-scale { transform-origin: 0 0; }
+.bk-book { position: relative; transform-style: preserve-3d; transform-origin: 50% 70%; }
+.bk-spread { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.3, .1, .2, 1); }
+.bk-drop { position: absolute; top: 6px; bottom: -14px; border-radius: 8px; background: rgba(0, 0, 0, .55); filter: blur(18px); transform: translateZ(-2px); transition: left .5s, right .5s; pointer-events: none; }
+
+/* A flat page lying open. --stack is how many leaves are under it, drawn as page edges. */
+.bk-page { position: absolute; top: 0; width: 440px; height: 600px; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
+.bk-page:active { cursor: grabbing; }
+.bk-left { left: 0; border-radius: 6px 2px 2px 6px; box-shadow: calc(var(--stack) * -1px) calc(var(--stack) * 1px) 0 #d9caa4, calc(var(--stack) * -1px - 2px) calc(var(--stack) * 1px + 2px) 0 #5a3b22; }
+.bk-right { left: 440px; border-radius: 2px 6px 6px 2px; box-shadow: calc(var(--stack) * 1px) calc(var(--stack) * 1px) 0 #d9caa4, calc(var(--stack) * 1px + 2px) calc(var(--stack) * 1px + 2px) 0 #5a3b22; }
+.bk-cast { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, transparent 30%, rgba(30, 18, 8, .6)); }
+.bk-right .bk-cast { background: linear-gradient(270deg, transparent 30%, rgba(30, 18, 8, .6)); }
+
+/* The turning leaf: a chain of strips hinged at their left edges, starting at the spine. */
+.bk-turning { position: absolute; left: 440px; top: 0; width: 440px; height: 600px; transform-style: preserve-3d; pointer-events: none; }
+.bk-strip { position: absolute; left: 0; top: 0; width: 20px; height: 600px; transform-style: preserve-3d; transform-origin: 0 50%; }
+.bk-face { position: absolute; inset: 0; right: -.6px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.bk-rear { transform: rotateY(180deg); }
+.bk-slice { position: absolute; top: 0; width: 440px; height: 600px; }
+.bk-shade { position: absolute; inset: 0; background: #2a1a10; pointer-events: none; }
+
+/* Paper. Each page's content component draws inside a .bk-paper. */
+.bk-paper { position: absolute; inset: 0; padding: 38px 36px 44px; display: flex; flex-direction: column; gap: 12px; color: #2a1a12; font: 14px/1.45 var(--body);
+  background: radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, .5), transparent 60%), radial-gradient(ellipse at 80% 90%, rgba(160, 120, 60, .18), transparent 55%), url('../assets/paper.webp') 0 0 / 256px 256px, #f3e7c9; }
+.bk-paper.l::after, .bk-paper.r::after { content: ""; position: absolute; top: 0; bottom: 0; width: 46px; pointer-events: none; }
+.bk-paper.l::after { right: 0; background: linear-gradient(270deg, rgba(60, 36, 14, .35), transparent); }
+.bk-paper.r::after { left: 0; background: linear-gradient(90deg, rgba(60, 36, 14, .35), transparent); }
+.bk-paper h2 { font: 400 31px/1.08 "IM Fell English", Georgia, serif; color: #5a2e1a; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.bk-paper h2::after { content: ""; flex-basis: 100%; height: 2px; margin-top: 6px; background: linear-gradient(90deg, #8a4a2a, transparent 80%); }
+.bk-paper .bk-folio { position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; font: italic 400 15px "IM Fell English", Georgia, serif; color: rgba(59, 36, 24, .6); }
+.bk-flow { flex: 1; min-height: 0; overflow: hidden; }
+.bk-flow-in { display: flex; flex-direction: column; gap: 12px; }
+.bk-blank { margin: auto; font-size: 46px; color: rgba(90, 46, 26, .35); }
+.bk-paper .g-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+.bk-paper .g-three { grid-template-columns: 1fr; gap: 8px; }
+.bk-paper .g-tile, .bk-paper .g-ph { padding: 8px 10px; border-width: 1.5px; background: rgba(255, 255, 255, .35); }
+.bk-paper .g-tile small { font-size: 12px; }
+.bk-shot { width: 100%; border-radius: 4px; border: 2px solid #3b2418; box-shadow: 2px 3px 0 rgba(59, 36, 24, .35); transform: rotate(-.8deg); }
+
+/* Endpapers and covers. */
+.bk-end { position: absolute; inset: 0; background: radial-gradient(circle at 25% 25%, rgba(255, 255, 255, .12) 0 8px, transparent 9px) 0 0 / 38px 38px, radial-gradient(circle at 75% 70%, rgba(255, 255, 255, .1) 0 6px, transparent 7px) 0 0 / 38px 38px, #3f5e3a; }
+.bk-cover { position: absolute; inset: 0; border-radius: 2px 8px 8px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; color: #e8c770;
+  background: radial-gradient(ellipse at 40% 30%, rgba(255, 255, 255, .14), transparent 60%), repeating-linear-gradient(115deg, rgba(0, 0, 0, .05) 0 2px, transparent 2px 5px), #2e4a2b;
+  box-shadow: inset 0 0 0 10px #2a4227, inset 0 0 0 12px #c9a44e, inset 0 0 0 16px #2a4227, inset 0 0 0 17px rgba(201, 164, 78, .6), inset 6px 0 14px rgba(0, 0, 0, .5); }
+.bk-cover.back { border-radius: 8px 2px 2px 8px; box-shadow: inset 0 0 0 10px #2a4227, inset 0 0 0 12px #c9a44e, inset -6px 0 14px rgba(0, 0, 0, .5); }
+.bk-cover h1 { font: 400 60px/1 "IM Fell English SC", Georgia, serif; letter-spacing: .03em; color: #f0d27c; text-shadow: 0 2px 0 #6d5221, 0 -1px 0 rgba(255, 255, 255, .3); }
+.bk-cover p { font: italic 400 20px "IM Fell English", Georgia, serif; color: #d9bb6a; max-width: 300px; }
+.bk-cover .bk-orn { width: 160px; height: 2px; background: linear-gradient(90deg, transparent, #c9a44e, transparent); }
+
+.bk-nav { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 99px; background: rgba(30, 18, 10, .78); position: relative; z-index: 2; }
+.bk-nav span { min-width: 110px; text-align: center; font: italic 400 18px "IM Fell English", Georgia, serif; color: #f6e8c8; }
+.bk-nav button { min-width: 44px; }
+
+/* Rulebook content (Guide.tsx). */
+.bk-paper p { margin: 0; }
+.bk-paper .g-lede { font-size: 15px; line-height: 1.4; }
+.bk-fig { margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 5px; }
+.bk-fig img { width: 100%; display: block; border-radius: 3px; border: 2px solid #3b2418; box-shadow: 2px 3px 0 rgba(59, 36, 24, .3); background: #fff; }
+.bk-fig:nth-of-type(odd) img { transform: rotate(-.6deg); } .bk-fig:nth-of-type(even) img { transform: rotate(.5deg); }
+.bk-fig figcaption { font: italic 12.5px/1.3 "IM Fell English", Georgia, serif; color: #5a3b22; text-align: center; }
+.bk-tip { padding: 8px 12px; border: 1.5px solid rgba(183, 134, 43, .55); background: rgba(232, 199, 112, .25); border-radius: 8px; font-size: 13px; }
+.bk-tip b { font: 400 15px "IM Fell English SC", Georgia, serif; color: #8a4a2a; margin-right: 4px; }
+.bk-ex { padding: 8px 12px; border: 1.5px dashed rgba(59, 36, 24, .45); border-radius: 8px; font-size: 13px; }
+.bk-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+.bk-list li::marker { color: #8a4a2a; }
+.bk-table { border-collapse: collapse; font-size: 13px; }
+.bk-table td { padding: 5px 6px; border-bottom: 1px dashed rgba(59, 36, 24, .3); vertical-align: middle; }
+.bk-table td:nth-child(2) { white-space: nowrap; }
+.bk-cards { display: flex; flex-direction: column; gap: 8px; }
+.bk-card { display: flex; gap: 10px; align-items: center; padding: 7px 10px; border: 1.5px solid #3b2418; border-radius: 10px; background: rgba(255, 255, 255, .35); }
+.bk-card svg { flex: none; }
+.bk-card b { font: 400 18px "IM Fell English", Georgia, serif; display: flex; gap: 8px; align-items: center; }
+.bk-card small { font-size: 12.5px; line-height: 1.3; display: block; }
+.bk-kind { font: 700 9.5px var(--body); text-transform: uppercase; letter-spacing: .06em; padding: 1px 6px; border-radius: 99px; color: #fff; background: #4f7a3a; }
+.bk-kind.strike { background: #9b2f2f; } .bk-kind.wild { background: #6c66b8; }
+.bk-facs { display: flex; flex-direction: column; gap: 7px; }
+.bk-facs > div { display: flex; gap: 10px; align-items: center; }
+.bk-facs b { font: 400 16px "IM Fell English", Georgia, serif; display: block; }
+.bk-facs small { font-size: 12px; line-height: 1.3; display: block; }
+.bk-maps { display: flex; flex-direction: column; gap: 10px; }
+.bk-maps > div { display: grid; grid-template-columns: 160px 1fr; gap: 4px 12px; align-items: start; }
+.bk-maps .bk-fig { grid-row: span 2; }
+.bk-maps b { font: 400 18px "IM Fell English", Georgia, serif; }
+.bk-maps small { font-size: 12.5px; line-height: 1.35; }
+.bk-side { display: grid; grid-template-columns: 130px 1fr; gap: 12px; align-items: center; font-size: 13.5px; }
+.bk-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bk-end-note { font: italic 17px "IM Fell English", Georgia, serif; text-align: center; color: #5a2e1a; margin-top: 8px !important; }
+.bk-paper .g-ph ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
+.bk-paper .g-ph li small { display: block; font-size: 12px; line-height: 1.3; }
+.bk-paper .g-fac { display: flex; gap: 12px; align-items: center; }
+
+/* Ribbon bookmarks sticking out of the right edge of the pages. */
+.bk-rib { position: absolute !important; left: 872px; width: 92px; height: 46px; padding: 0 10px 0 20px !important; border: 0 !important; border-radius: 0 !important; box-shadow: 2px 3px 4px rgba(0, 0, 0, .35) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .18), transparent 40%, rgba(0, 0, 0, .15)), var(--rc) !important; color: #fff8e6 !important; text-align: left;
+  font: italic 400 15px "IM Fell English", Georgia, serif !important; clip-path: polygon(0 0, 100% 0, 86% 50%, 100% 100%, 0 100%); transition: left .2s, filter .2s; cursor: pointer; }
+.bk-rib::before, .bk-rib::after { display: none !important; }
+.bk-rib:hover { left: 878px; filter: brightness(1.1); }
+.bk-rib.on { left: 884px; }
+.bk-nav button.ghost { color: #f6e8c8 !important; }
+
+/* The slam: dust puffs thrown out from under the book on impact. */
+.bk-dust { position: absolute; left: 25%; right: 25%; bottom: -10px; height: 0; transform-style: preserve-3d; pointer-events: none; }
+.bk-dust span { position: absolute; bottom: 0; width: 120px; height: 70px; margin-left: -60px; border-radius: 50%; background: radial-gradient(closest-side, rgba(196, 176, 146, .75), rgba(160, 140, 110, .35) 55%, rgba(160, 140, 110, 0)); filter: blur(2px); }

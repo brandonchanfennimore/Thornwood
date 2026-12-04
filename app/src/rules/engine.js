@@ -188,6 +188,7 @@
     return opts[0] || null;
   }
   const wet = r => REGIONS[r].terrain === 'marsh' || RIVERSIDE[r];
+  const wetS = (s, r) => wet(r) || s.flooded === r;   // frogs' Flood makes one clearing wet until their next turn
   // frogs: biggest group of connected clearings they rule
   function chorus(s, f) {
     const seen = new Set(); let best = 0;
@@ -247,6 +248,9 @@
       s.actionsLeft = 3;
     } else if (f === 'owl') {
       s.actionsLeft = 2 + buildingsOnMap(s, f);
+      const rivals = s.players.filter(q => q.faction !== f).sort((a, b) => b.renown - a.renown);
+      s.prey = rivals.length ? rivals[0].faction : null;
+      if (s.prey) log(s, `Owls mark the ${fname(s.prey)} as prey.`);
       log(s, `Owls take wing with ${s.actionsLeft} actions.`);
     } else if (f === 'otter') {
       const inc = 1 + buildingsOnMap(s, f); p.coins = Math.min(12, p.coins + inc);
@@ -260,6 +264,7 @@
       const n = draw(s, p, Math.min(2, buildingsOnMap(s, f))); s.actionsLeft = 3;
       log(s, `Hedgehogs forage ${n} card${n === 1 ? '' : 's'}.`);
     } else if (f === 'frog') {
+      s.flooded = null;
       let n = 0; for (let i = 0; i < REGIONS.length; i++) if (buildingsOf(s, i, f) || (REGIONS[i].terrain === 'marsh' && rules(s, f, i))) n += place(s, i, f, 1);
       s.actionsLeft = 3;
       log(s, `Frogs spawn: +${n} frog${n === 1 ? '' : 's'}.`);
@@ -280,6 +285,10 @@
     } else if (f === 'rabbit') {
       const n = ruledCount(s, f, season(s)) + Math.floor(ruledCount(s, f) / 3);
       gain(s, f, n, `ruling the ${season(s)}`);
+      // Overrun: rivals outnumbered 2 to 1 by rabbits lose a critter there
+      let lost = 0;
+      s.regions.forEach((R, i) => { const mine = critters(s, i, f); for (const q of s.players) { const t = q.faction; if (t !== f && R.c[t] > 0 && mine >= 2 * R.c[t]) { R.c[t]--; lost++; } } });
+      if (lost) log(s, `Rabbits overrun: rivals lose ${lost} critter${lost === 1 ? '' : 's'}.`);
     } else if (f === 'owl') {
       gain(s, f, OWL_NEST_VP[buildingsOnMap(s, f)], 'nests');
     } else if (f === 'otter') {
@@ -292,7 +301,7 @@
       const n = s.regions.filter((R, i) => critters(s, i, f) && R.b.some(b => b !== f)).length;
       gain(s, f, Math.min(2, n), 'lurking by enemy buildings');
     } else if (f === 'hedgehog') {
-      gain(s, f, Math.min(2, Math.floor(p.hand.length / 2)), 'hoard');
+      // hedgehogs score by turning in card sets (the 'collect' action)
     } else if (f === 'frog') {
       gain(s, f, chorus(s, f), 'chorus');
     } else if (f === 'mole') {
@@ -321,6 +330,18 @@
     }
     startTurn(s);
   }
+
+  // Hedgehog sets: 3 cards of one terrain, or one of each ('mixed'). Moonlight fills any gap. Returns the cards or null.
+  function setCards(p, t) {
+    const pool = p.hand.slice().sort((a, b) => (a.terrain === 'moon') - (b.terrain === 'moon')), used = [];
+    for (const need of t === 'mixed' ? TERRAINS : [t, t, t]) {
+      const c = pool.find(c => !used.includes(c) && c.terrain === need) || pool.find(c => !used.includes(c) && c.terrain === 'moon');
+      if (!c) return null; used.push(c);
+    }
+    return used;
+  }
+  // What a fox raid takes: 1 stone from badgers, up to 2 coins from otters, otherwise a card.
+  const raidLoot = q => q.faction === 'badger' && q.stone > 0 ? '1 stone' : q.faction === 'otter' && q.coins > 0 ? `${Math.min(2, q.coins)} coin${Math.min(2, q.coins) > 1 ? 's' : ''}` : q.hand.length ? 'a card' : '';
 
   // ---------- actions ----------
   function canPay(s, p, kind) {
@@ -372,7 +393,7 @@
       for (let r = 0; r < N; r++) {
         const n = critters(s, r, f); if (!n || (pathT && REGIONS[r].terrain === pathT)) continue;
         const free = new Set();   // destinations reached without needing rule
-        if (f === 'frog') within2(r).filter(wet).forEach(d => free.add(d));
+        if (f === 'frog') within2(r).filter(d => wetS(s, d)).forEach(d => free.add(d));
         if (f === 'mole' && buildingsOf(s, r, f)) for (let d = 0; d < N; d++) if (d !== r && buildingsOf(s, d, f)) free.add(d);
         const dests = f === 'owl' ? within2(r) : [...new Set([...ADJ[r], ...free])];
         const verb = { owl: 'Fly', frog: 'Leap', mole: 'Tunnel' }[f] || 'Move';
@@ -411,16 +432,29 @@
     if (f === 'fox' && s.actionsLeft > 0) {
       for (let r = 0; r < N; r++) {
         if (!critters(s, r, f)) continue;
-        for (const q of s.players) if (q.faction !== f && !s.flags['raid-' + q.faction] && q.hand.length && pieces(s, r, q.faction) > 0)
-          out.push({ type: 'raid', region: r, target: q.faction, label: `Raid the ${fname(q.faction)} in ${RN(r)}: steal a card, +1 renown` });
+        for (const q of s.players) if (q.faction !== f && !s.flags['raid-' + q.faction] && pieces(s, r, q.faction) > 0) {
+          const loot = raidLoot(q);
+          if (loot) out.push({ type: 'raid', region: r, target: q.faction, label: `Raid the ${fname(q.faction)} in ${RN(r)}: steal ${loot}, +1 renown` });
+        }
       }
+    }
+    if (f === 'hedgehog' && !s.flags.collected) {
+      for (const t of TERRAINS) if (setCards(p, t)) out.push({ type: 'collect', set: t, label: `Collect 3 ${t} cards: +5 renown` });
+      if (setCards(p, 'mixed')) out.push({ type: 'collect', set: 'mixed', label: 'Collect a meadow, marsh and grove: +3 renown' });
+    }
+    if (f === 'frog' && s.actionsLeft > 0 && !s.flags.flooded) {
+      for (let r = 0; r < N; r++) if (!wetS(s, r) && ADJ[r].some(a => buildingsOf(s, a, f))) out.push({ type: 'flood', region: r, label: `Flood ${RN(r)}: wet until your next turn` });
+    }
+    if (f === 'mole' && s.actionsLeft > 0) {
+      for (let r = 0; r < N; r++) if (buildingsOf(s, r, f)) for (const q of s.players)
+        if (q.faction !== f && buildingsOf(s, r, q.faction)) out.push({ type: 'undermine', region: r, target: q.faction, label: `Undermine the ${fname(q.faction)} ${FACTIONS[q.faction].building} in ${RN(r)}: both collapse, +2 renown` });
     }
     if ((f === 'hedgehog' || f === 'frog' || f === 'mole') && s.actionsLeft > 0) {
       if (f === 'hedgehog' && supply(s, f) > 0)
         for (let r = 0; r < N; r++) if (buildingsOf(s, r, f)) out.push({ type: 'raise', region: r, label: `Raise 2 hedgehogs at ${RN(r)}` });
       const B = FACTIONS[f].building;
       if (nb < FACTIONS[f].maxB) for (let r = 0; r < N; r++) {
-        const ok = f === 'mole' ? critters(s, r, f) > 0 : rules(s, f, r) && (f !== 'frog' || wet(r));
+        const ok = f === 'mole' ? critters(s, r, f) > 0 : rules(s, f, r) && (f !== 'frog' || wetS(s, r));
         if (ok && freeSlots(s, r) > 0 && costCard(p, REGIONS[r].terrain))
           out.push({ type: 'build', region: r, label: `Build a ${B} in ${RN(r)} (pay a ${REGIONS[r].terrain} card)` });
       }
@@ -435,7 +469,7 @@
     return out;
   }
 
-  const KEYS = ['type', 'card', 'region', 'from', 'to', 'target'];
+  const KEYS = ['type', 'card', 'region', 'from', 'to', 'target', 'set'];
   const same = (a, b) => KEYS.every(k => (a[k] === undefined ? undefined : a[k]) === (b[k] === undefined ? undefined : b[k]));
 
   function apply(s, f, a) {
@@ -475,8 +509,10 @@
         if (m.secret) { s.flags.path = null; log(s, `${fname(f)} take a secret path.`); } else pay(s, p, 'move');
         s.regions[a.from].c[f] -= n; s.regions[a.to].c[f] = critters(s, a.to, f) + n;
         log(s, `${fname(f)} move ${n} from ${RN(a.from)} to ${RN(a.to)}.`);
-        if (f !== 'otter' && buildingsOf(s, a.to, 'otter') && P(s, 'otter')) {
-          const o = P(s, 'otter'); o.coins = Math.min(12, o.coins + 1); log(s, `Otters collect a toll in ${RN(a.to)}.`);
+        // River tolls: rivals passing an otter post pay the otters, more on the river itself
+        if (f !== 'otter' && !m.secret && P(s, 'otter') && (buildingsOf(s, a.to, 'otter') || buildingsOf(s, a.from, 'otter'))) {
+          const o = P(s, 'otter'), toll = isRiver(a.from, a.to) ? 2 : 1; o.coins = Math.min(12, o.coins + toll);
+          log(s, `Otters collect a ${toll}-coin toll near ${RN(buildingsOf(s, a.to, 'otter') ? a.to : a.from)}.`);
         }
         break;
       }
@@ -509,8 +545,22 @@
       }
       case 'raid': {
         s.actionsLeft--; s.flags['raid-' + a.target] = true;
-        const q = P(s, a.target), [c] = q.hand.splice(Math.floor(Math.random() * q.hand.length), 1);
-        p.hand.push(c); log(s, `Foxes raid the ${fname(a.target)} in ${RN(a.region)} and steal a card.`); gain(s, f, 1, 'raid'); break;
+        const q = P(s, a.target), loot = raidLoot(q);
+        if (loot.endsWith('stone')) q.stone--;
+        else if (loot.includes('coin')) { const n = Math.min(2, q.coins); q.coins -= n; }
+        else { const [c] = q.hand.splice(Math.floor(Math.random() * q.hand.length), 1); p.hand.push(c); }
+        log(s, `Foxes raid the ${fname(a.target)} in ${RN(a.region)} and steal ${loot}.`); gain(s, f, 1, 'raid'); break;
+      }
+      case 'collect': {
+        const cards = setCards(p, a.set); s.flags.collected = true;
+        for (const c of cards) takeCard(s, p, c.id);
+        log(s, `Hedgehogs turn in a ${a.set === 'mixed' ? 'mixed' : a.set} set.`); gain(s, f, a.set === 'mixed' ? 3 : 5, 'collection'); break;
+      }
+      case 'flood': { s.actionsLeft--; s.flags.flooded = true; s.flooded = a.region; log(s, `Frogs flood ${RN(a.region)}.`); break; }
+      case 'undermine': {
+        s.actionsLeft--; const R = s.regions[a.region];
+        R.b.splice(R.b.indexOf(a.target), 1); R.b.splice(R.b.indexOf(f), 1);
+        log(s, `Moles undermine the ${fname(a.target)} ${FACTIONS[a.target].building} in ${RN(a.region)}: both collapse.`); gain(s, f, 2, 'undermine'); break;
       }
       case 'raise': { s.actionsLeft--; const n = place(s, a.region, f, 2); log(s, `Hedgehogs raise ${n} in ${RN(a.region)}.`); break; }
       case 'hire': {
@@ -521,15 +571,15 @@
   }
 
   // ---------- battle ----------
-  function removeHits(s, f, r, hits, by, hunting) {
+  function removeHits(s, f, r, hits, by, hunting, prey) {
     const R = s.regions[r]; let rc = 0, rb = 0;
     if (hits > 0 && s.fortify && s.fortify[f] === REGIONS[r].terrain) { hits--; log(s, `${fname(f)} are fortified: 1 hit blocked.`); }
     while (hits > 0 && (R.c[f] || 0) > 0) { R.c[f]--; hits--; rc++; }
     while (hits > 0) { const i = R.b.indexOf(f); if (i < 0) break; R.b.splice(i, 1); hits--; rb++; }
     let why = [];
     if (rb) why.push(`${rb} ${FACTIONS[f].building} destroyed`);
-    if (hunting && rc) why.push('hunt');
-    gain(s, by, rb + (hunting && rc ? 1 : 0), why.join(', '));
+    if (hunting && rc) why.push(prey ? 'hunting prey' : 'hunt');
+    gain(s, by, rb + (hunting && rc ? (prey ? Math.min(2, rc) : 1) : 0), why.join(', '));
     return { rc, rb };
   }
   const diceFor = (s, f, r) => f === 'owl' ? Math.min(4, critters(s, r, f) * 2) : Math.min(3, critters(s, r, f));
@@ -559,8 +609,12 @@
     let ah = res.attRolls.filter(x => x >= 4).length, dh = res.defRolls.filter(x => x >= defNeed).length;
     if (!defCritters) { ah++; res.notes.push('Defenseless: +1 hit.'); }
     if (def === 'hedgehog' && defCritters) { dh++; res.notes.push('Spines: +1 hit.'); }
+    if (def === 'badger' && ah > 0 && dp.stone > 0 && buildingsOf(s, r, 'badger')) {
+      const w = Math.min(2, ah, dp.stone); dp.stone -= w; ah -= w;
+      res.notes.push(`Stone walls: ${w} hit${w === 1 ? '' : 's'} blocked.`); log(s, `Badgers spend ${w} stone on their walls.`);
+    }
     res.attHits = ah; res.defHits = dh;
-    const xd = removeHits(s, def, r, ah, att, att === 'owl');
+    const xd = removeHits(s, def, r, ah, att, att === 'owl', att === 'owl' && s.prey === def);
     const xa = removeHits(s, att, r, dh, def, false);
     res.defLost = xd.rc + xd.rb; res.attLost = xa.rc + xa.rb;
     res.notes.push(`${fname(att)} deal ${ah} hit${ah === 1 ? '' : 's'}, ${fname(def)} deal ${dh}.`);

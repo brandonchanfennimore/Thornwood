@@ -7,6 +7,7 @@ import { ACTION_TOKEN, ResIcon, Tokens } from './Res';
 const HINT: Record<string, string> = {
   owl: 'Owls fly up to 2 clearings.', frog: 'Frogs leap up to 2 clearings into wet ground.',
   mole: 'Moles travel between any two tunnels.', fox: 'Foxes ignore rule when they move.',
+  rabbit: 'Rivals you outnumber 2 to 1 lose a critter at your turn end.',
 };
 
 export function TurnPanel() {
@@ -31,7 +32,8 @@ export function TurnPanel() {
       {!me && <small className="muted">You are watching this game.</small>}
     </div>
   );
-  const whole = acts.filter(a => a.type === 'muster' || a.type === 'hatch');
+  const whole = acts.filter(a => a.type === 'muster' || a.type === 'hatch' || a.type === 'collect');
+  const wholeText = (a: typeof acts[number]): [string, string] => a.type === 'muster' ? ['Muster', '+1 badger at every sett'] : a.type === 'hatch' ? ['Hatch', '+1 owl at every nest'] : ['Collect a set', a.label!.replace(/^Collect /, '')];
   const end = acts.find(a => a.type === 'end');
   return (
     <div className="turn mine">
@@ -43,7 +45,7 @@ export function TurnPanel() {
       </div>}
       {me === 'otter' && game.phase === 'main' && <div className="price">{([['Move', 1], ['Attack', 2], ['Hire', 2], ['Post', 3]] as const).map(([k, c]) => <span key={k}>{k} <b>{c}</b><ResIcon id="coin" size={14} /></span>)}</div>}
       {game.phase === 'main' && <p className="small muted">Tap a clearing with a gold ring to act there. {HINT[me] || ''}</p>}
-      {whole.map((a, i) => <button key={i} className="act" onClick={() => act(a)}><b>{a.type === 'muster' ? 'Muster' : 'Hatch'}</b><small>{a.type === 'muster' ? '+1 badger at every sett' : '+1 owl at every nest'}</small></button>)}
+      {whole.map((a, i) => <button key={i} className="act" onClick={() => act(a)}><b>{wholeText(a)[0]}</b><small>{wholeText(a)[1]}</small></button>)}
       {end && <button className="primary big" onClick={() => act(end)}>End turn{me !== 'otter' && game.actionsLeft > 0 ? ` (${game.actionsLeft} unused)` : ''}</button>}
     </div>
   );

@@ -98,6 +98,7 @@ function Board2D() {
               <g key={i} className={cls} role="button" tabIndex={0} aria-label={c.name}
                 onClick={() => clickClearing(i)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clickClearing(i); } }}>
                 <circle className="hl" cx={c.x} cy={c.y} r={80} />
+                {game?.flooded === i && <Flood x={c.x} y={c.y} />}
                 <circle ref={el => { clearingEls.current[i] = el; }} cx={c.x} cy={c.y} r={76} fill="transparent" />
                 {rl && <g transform={`translate(${c.x + 52},${c.y - 70})`} pointerEvents="none"><path d="M0 0 L0 30" stroke="#3a2f1c" strokeWidth={2.5} /><path d="M1 1 L24 6 L1 13Z" fill={E.FACTIONS[rl].color} stroke="#fff" strokeWidth={1.2} /></g>}
               </g>
@@ -159,6 +160,17 @@ function Flyer({ f, p, delay }: { f: Flight; p: Flight['paths'][number]; delay: 
 }
 
 // Pieces pop in when they arrive and shrink away when they leave. The outer translate puts the scale origin on the piece.
+// Frogs' Flood: a pool of water with ripples over the clearing, until the frogs' next turn.
+function Flood({ x, y }: { x: number; y: number }) {
+  return (
+    <g className="flood" pointerEvents="none" transform={`translate(${x} ${y})`}>
+      <ellipse rx={74} ry={66} fill="#5fb3d6" opacity={.42} stroke="#2f6f8f" strokeWidth={3} strokeDasharray="10 6" />
+      {[[-30, -18, 22], [24, 14, 26], [-8, 34, 16]].map(([cx, cy, r], k) => <ellipse key={k} cx={cx} cy={cy} rx={r} ry={r * .45} fill="none" stroke="#e8f7ff" strokeWidth={3} opacity={.85} />)}
+      <g transform="translate(-58 -64)"><path d="M12 0 C12 0 0 14 0 22 a12 12 0 0 0 24 0 C24 14 12 0 12 0Z" fill="#3d8fc4" stroke="#1d3f55" strokeWidth={2.5} /><path d="M7 22 a5 5 0 0 0 5 5" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" /></g>
+    </g>
+  );
+}
+
 function Pop({ id, x, y, hidden = false, children }: { id: string; x: number; y: number; hidden?: boolean; children: React.ReactNode }) {
   // A landing critter is already full size: it just turns visible when its flyer arrives.
   const landing = useRef(hidden).current;

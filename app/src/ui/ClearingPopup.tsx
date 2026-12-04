@@ -43,7 +43,9 @@ export function ClearingPopup({ r, anchor }: { r: number; anchor: Element | Virt
       case 'build': return [BUILD_NAME[me!] || 'Build', a.label!.replace(/^.*\(/, '').replace(/\)$/, '')];
       case 'burst': return ['Burrow burst', `+3 rabbits · pay a ${c.terrain} card`];
       case 'hire': return ['Hire 2 otters', '2 coins'];
-      case 'raid': return [`Raid the ${short(a.target!)}`, 'Steal a random card, +1 renown'];
+      case 'raid': return [`Raid the ${short(a.target!)}`, a.label!.replace(/^.*: /, '')];
+      case 'flood': return ['Flood', 'Wet ground until your next turn'];
+      case 'undermine': return [`Undermine the ${short(a.target!)}`, 'Both buildings collapse, +2 renown'];
       case 'raise': return ['Raise 2 hedgehogs', '1 action'];
       default: return [a.label || a.type, ''];
     }

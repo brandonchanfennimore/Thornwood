@@ -43,6 +43,7 @@ interface Scene3D {
   make: { critter(f: Faction): THREE.Group; building(f: Faction): THREE.Group; flag(f: Faction): THREE.Group; count(n: number): THREE.Group };
   project(r: number): DOMRect;
   setTime(t: TurnPhase): void;
+  setFlood(r: number | null): void;
   roll(b: Battle, k: number): void;
 }
 
@@ -90,6 +91,17 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.025, 8, 64), new THREE.MeshBasicMaterial({ color: '#ffe27a', transparent: true }));
     ring.rotation.x = -Math.PI / 2; ring.position.copy(V3(c.x, c.y, 0.01)); ring.visible = false; board.add(ring); rings.push(ring);
   });
+  // frogs' Flood: a flat pool of water with ripples laid over one clearing
+  const flood = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!;
+    g.fillStyle = 'rgba(95,179,214,.55)'; g.beginPath(); g.ellipse(128, 128, 120, 112, 0, 0, 7); g.fill();
+    g.strokeStyle = '#2f6f8f'; g.lineWidth = 6; g.setLineDash([18, 10]); g.stroke(); g.setLineDash([]);
+    g.strokeStyle = 'rgba(232,247,255,.9)'; g.lineWidth = 5;
+    for (const [x, y, r] of [[80, 98, 34], [166, 150, 40], [116, 186, 24]]) { g.beginPath(); g.ellipse(x, y, r, r * .45, 0, 0, 7); g.stroke(); }
+    const t = new THREE.CanvasTexture(c);
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.55), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+    o.rotation.x = -Math.PI / 2; o.visible = false; board.add(o); return o;
+  })();
   // name plates and special-clearing marks are printed flat on the board
   const label = (txt: string, w: number, h: number, font: string, color = '#2a1a12', bg: string | null = null) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!;
@@ -222,6 +234,7 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
     board, rings, ringOn: R.map(() => ({ on: false, dest: false, sel: false })), pieces: new Map(), make,
     project(r) { const v = V3(R[r].x, R[r].y, .1).project(camera), b = cv.getBoundingClientRect(), x = b.left + (v.x + 1) / 2 * b.width, y = b.top + (1 - v.y) / 2 * b.height, k = 70 * view.zoom; return new DOMRect(x - k, y - k * .7, k * 2, k * 1.4); },
     setTime(t) { light = LIGHTS[t]; },
+    setFlood(r) { flood.visible = r !== null && r !== undefined; if (flood.visible) flood.position.copy(V3(R[r!].x, R[r!].y, 0.013)); },
     roll(b, k) {
       clearDice();
       const c = R[b.region], now = performance.now(), defNeed = b.def === 'badger' ? 3 : 4, end = now + (DICE_MS + 2400) * k;
@@ -337,6 +350,8 @@ export default function Board3D() {
   // lighting follows the current player's dawn, day and dusk (Settings can turn it off)
   const tp = useGame(s => s.turnPhase), lightOn = useGame(s => s.light);
   useEffect(() => { api.current?.s.setTime(lightOn ? tp : 'day'); }, [tp, lightOn, ready]);
+  const flooded = game?.flooded ?? null;
+  useEffect(() => { api.current?.s.setFlood(flooded); }, [flooded, ready]);
 
   // battle dice roll onto the board beside the clearing
   const battle = useGame(s => s.battle), k = useGame(s => (s.mode === 'solo' ? { slow: 1.7, normal: 1, fast: 0.5 }[s.speed] : 1));

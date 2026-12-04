@@ -2,14 +2,14 @@ import { E, R, type Action, type Card, type Faction, type State } from './engine
 
 export const AI_NAMES: Record<Faction, string> = { badger: 'Old Brock', rabbit: 'Clover', owl: 'Hootsworth', otter: 'Captain Slick', fox: 'Vixen Ash', hedgehog: 'Mother Bristle', frog: 'Croakwell', mole: 'Digby' };
 export const BLURB: Record<Faction, string> = {
-  badger: 'Dig stone, build setts, and hold firm when attacked.',
-  rabbit: 'Breed fast and rule the land of the current season.',
-  owl: 'Few, fierce and flying. Score by hunting.',
-  otter: 'Pay coins to act, ride the river, and profit from neighbors.',
-  fox: 'Slip past any border and steal cards from rivals.',
-  hedgehog: 'Hoard cards and prick anyone who attacks.',
-  frog: 'Leap across wet ground and link a chain of clearings.',
-  mole: 'Dig tunnels under anyone and pop up across the map.',
+  badger: 'Dig stone, build setts, and spend stone to wall them up.',
+  rabbit: 'Breed fast and overrun anyone you outnumber 2 to 1.',
+  owl: 'Few, fierce and flying. Hunt the leader for renown.',
+  otter: 'Pay coins to act, ride the river, and charge tolls.',
+  fox: 'Slip past any border and steal cards, stone or coins.',
+  hedgehog: 'Collect card sets for renown and prick attackers.',
+  frog: 'Leap across wet ground, flood the land, link a chain.',
+  mole: 'Tunnel anywhere and undermine rival buildings.',
 };
 export const BUILD_NAME: Partial<Record<Faction, string>> = { badger: 'Dig a sett', owl: 'Build a nest', otter: 'Open a trading post', hedgehog: 'Build a hollow', frog: 'Float a lily pad', mole: 'Dig a tunnel' };
 const BUILD_VERB: Partial<Record<Faction, string>> = { badger: 'digs a sett', owl: 'builds a nest', otter: 'opens a trading post', hedgehog: 'builds a hollow', frog: 'floats a lily pad', mole: 'digs a tunnel' };
@@ -68,6 +68,9 @@ function describe3(who: string, f: Faction, n: string, st: State, a: Action): st
     case 'hire': return `${who} hires 2 otters at ${R[a.region!].name}`;
     case 'raid': return `${who} raids the ${short(a.target!)} in ${R[a.region!].name}`;
     case 'raise': return `${who} raises 2 hedgehogs at ${R[a.region!].name}`;
+    case 'collect': return `${who} turns in a ${a.set === 'mixed' ? 'mixed' : a.set} card set`;
+    case 'flood': return `${who} floods ${R[a.region!].name}`;
+    case 'undermine': return `${who} undermines the ${short(a.target!)} in ${R[a.region!].name}`;
     case 'card': return `${who} plays ${card ? E.cardName(card) : 'a card'}${a.region !== undefined ? ' in ' + R[a.region].name : ''}`;
     case 'quarry': return `${who} turns a card into stone`;
     case 'trade': return `${who} sells a card for a coin`;

@@ -19,10 +19,11 @@ export interface State {
   players: Player[]; regions: RegionState[]; deck: Card[]; discard: Card[];
   map?: MapKey; current: number; round: number; phase: 'main' | 'discard' | 'over'; actionsLeft: number;
   flags: Record<string, boolean>; log: string[]; logN?: number; winner: Faction | null; lastBattle: Battle | null; seq: number;
+  prey?: Faction | null; flooded?: number | null; // owls' prey this round; the clearing the frogs flooded
 }
 export interface Action {
-  type: 'end' | 'discard' | 'card' | 'quarry' | 'trade' | 'move' | 'fight' | 'muster' | 'hatch' | 'build' | 'burst' | 'hire' | 'raid' | 'raise';
-  label?: string; card?: number; region?: number; from?: number; to?: number; target?: Faction; max?: number; count?: number;
+  type: 'end' | 'discard' | 'card' | 'quarry' | 'trade' | 'move' | 'fight' | 'muster' | 'hatch' | 'build' | 'burst' | 'hire' | 'raid' | 'raise' | 'collect' | 'flood' | 'undermine';
+  label?: string; card?: number; region?: number; from?: number; to?: number; target?: Faction; set?: string; max?: number; count?: number;
 }
 export interface RegionDef { name: string; terrain: Terrain; slots: number; x: number; y: number }
 export type MapKey = 'autumn' | 'spring' | 'summer' | 'winter';

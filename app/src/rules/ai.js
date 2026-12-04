@@ -37,7 +37,14 @@ function scoreAction(s, f, a) {
     case 'trade': return (p.coins < 3 && KEEP[card.type] <= 2) ? 3 : (p.hand.length >= 5 && KEEP[card.type] <= 1 ? 1 : -1);
     case 'build': return 11 + (f === 'badger' ? E.SETT_VP[E.buildingsOnMap(s, f)] : 2) + (f === 'mole' && R[a.region].terrain === E.season(s) ? 1 : 0) - Math.min(3, enemyNear(s, f, a.region) * 0.3);
     case 'muster': case 'hatch': return 8;
-    case 'raid': return 7 + Math.min(2, E.P(s, a.target).hand.length * 0.4);
+    case 'raid': { const q = E.P(s, a.target); return 7 + (a.target === 'badger' && q.stone ? 2 : a.target === 'otter' && q.coins ? 2 : Math.min(2, q.hand.length * 0.4)); }
+    case 'collect': return a.set === 'mixed' ? 9 : 11;
+    case 'undermine': return 6 + (E.P(s, a.target).renown >= Math.max(...s.players.map(q => q.renown)) ? 2 : 0) - (E.buildingsOnMap(s, f) <= 1 ? 4 : 0);
+    case 'flood': {
+      // worth it when frogs nearby could leap in or float a lily pad there
+      const near = MP.adj[a.region].some(x => E.critters(s, x, f) > 0);
+      return near ? 3 + (E.freeSlots(s, a.region) > 0 ? 1.5 : 0) : 0.5;
+    }
     case 'raise': return 4 + (enemyNear(s, f, a.region) > 2 ? 2 : 0);
     case 'hire': return 4 + (enemyNear(s, f, a.region) > 2 ? 2 : 0) - (p.coins < 4 ? 2 : 0);
     case 'burst': return 3 + (R[a.region].terrain === E.season(s) ? 2 : 0) + (enemyNear(s, f, a.region) > 2 ? 1.5 : 0);
