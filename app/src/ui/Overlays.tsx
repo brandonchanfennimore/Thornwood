@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { R } from '../game/engine';
-import { useGame } from '../game/store';
+import { DICE_MS, useGame } from '../game/store';
 import { short } from '../game/text';
 import { Emblem } from './Emblem';
 
@@ -67,7 +67,13 @@ export function BattleRoll() {
   const battle = useGame(s => s.battle);
   const [shown, setShown] = useState(battle);
   const k = useGame(s => (s.mode === 'solo' ? { slow: 1.7, normal: 1, fast: 0.5 }[s.speed] : 1));
-  useEffect(() => { setShown(battle); if (!battle) return; const t = setTimeout(() => setShown(null), 2400 * k); return () => clearTimeout(t); }, [battle, k]);
+  const wait = useGame(s => s.look === '3d') ? DICE_MS * k : 0; // in 3D the dice tumble on the board first
+  useEffect(() => {
+    if (!battle) { setShown(null); return; }
+    setShown(null);
+    const a = setTimeout(() => setShown(battle), wait), b = setTimeout(() => setShown(null), wait + 2400 * k);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [battle, k, wait]);
   const b = shown;
   return (
     <AnimatePresence>

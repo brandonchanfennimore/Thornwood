@@ -250,6 +250,25 @@ button.link:active { transform: none; }
   .g-dots { order: -1; flex-basis: 100%; }
   .g-foot > button { flex: 1; }
 }
+/* Floating tags beside a clearing: each line sits on its own small paper label, like the clearing name plates. */
+.cpop { display: flex; flex-direction: column; gap: 4px; max-width: 210px; color: var(--ink); font-weight: 700; }
+.cpop > :not(button) { background: var(--panel); border: 2px solid var(--line); border-radius: 6px; padding: 3px 9px; box-shadow: 2px 3px 0 rgba(42, 26, 18, .45); }
+.cpop .act { width: auto; }
+.cpop .stepper { white-space: nowrap; }
+.cpop-left { align-items: flex-end; text-align: right; }
+.cpop-right { align-items: flex-start; }
+/* Only the controls take clicks; the info tags and the gaps between them let clicks through to the map. */
+.cpop-right > * { pointer-events: auto; }
+.cpop-name { font: 800 20px/1.1 var(--display); display: flex; align-items: center; gap: 5px; }
+.cpop-sub { font-size: 13px; }
+.cpop-sub::first-letter { text-transform: uppercase; }
+.cpop-here { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; font-size: 14px; }
+.cpop-here span { display: inline-flex; align-items: center; gap: 3px; }
+.cpop-rule { font-size: 12px; font-weight: 600; line-height: 1.35; }
+.cpop-move small, .cpop > small { font-size: 12px; }
+.cpop .stepper b { font: 800 15px var(--display); margin-right: 2px; }
+.cpop .act { text-align: left; }
+.cpop-x { font-size: 12px; background: var(--panel); border-radius: 6px; padding: 2px 8px; }
 .popup-rule { font-size: 12.5px; background: var(--tint); border-radius: 8px; padding: 5px 8px; line-height: 1.35; }
 
 /* map picker */

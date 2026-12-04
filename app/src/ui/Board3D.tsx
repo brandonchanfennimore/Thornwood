@@ -3,11 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { E, MAP, type Faction, type MapDef } from '../game/engine';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import * as CANNON from 'cannon-es';
+import { E, MAP, type Battle, type Faction, type MapDef } from '../game/engine';
 import { MAP_H, MAP_W, MAP_X, MAP_Y, PALETTES, slotPos, tokenLayout } from '../game/board';
-import { myActions, useGame } from '../game/store';
+import { DICE_MS, myActions, useGame } from '../game/store';
 import { ClearingPopup } from './ClearingPopup';
 import { INK_BOARD } from '../game/ink';
+import planksUrl from '../assets/ink/table/planks.webp';
 
 THREE.ColorManagement.enabled = false; // match the flat, saturated colors of the original 3D view
 
@@ -39,6 +42,7 @@ interface Scene3D {
   pieces: Map<string, { obj: THREE.Object3D; t0: number; size: number; dying?: boolean }>;
   make: { critter(f: Faction): THREE.Group; building(f: Faction): THREE.Group; flag(f: Faction): THREE.Group; count(n: number): THREE.Group };
   project(r: number): DOMRect;
+  roll(b: Battle, k: number): void;
 }
 
 function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, onDrag: () => boolean) {
@@ -47,7 +51,7 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   (renderer as unknown as { useLegacyLights: boolean }).useLegacyLights = true;
   const pal = PALETTES[m.key], scene = new THREE.Scene();
-  scene.background = new THREE.Color('#5b4330');
+  scene.background = new THREE.Color('#241811');
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
   const view = { x: 0, z: 0.3, zoom: 0.9 }; // pulled back a little so the board clears the stats bar and the hand
   const placeCamera = () => { camera.position.set(view.x, 9.7 / view.zoom, 8.0 / view.zoom + view.z); camera.lookAt(view.x, 0, 0.5 + view.z); };
@@ -66,7 +70,14 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
   const R = m.regions, board = new THREE.Group(); scene.add(board);
   // The board: the season's painted map (the same picture as the Artistic look) on a thin board lying on a wooden
   // table. Only buildings, pieces and ruler flags stand up from it.
-  const table = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), M('#5b4330')); table.rotation.x = -Math.PI / 2; table.position.y = -0.06; table.receiveShadow = true; board.add(table);
+  // Tavern table: painted planks on top, darker rim, four legs down to a dim floor.
+  const planks = new THREE.TextureLoader().load(planksUrl); planks.wrapS = planks.wrapT = THREE.RepeatWrapping; planks.repeat.set(3.4, 2.7); planks.anisotropy = 8;
+  const rim = planks.clone(); rim.repeat.set(6, .15); rim.needsUpdate = true;
+  const TW = 13.5, TD = 10.8, TT = .35, side = new THREE.MeshLambertMaterial({ map: rim, color: '#9a8a7a' });
+  const table = new THREE.Mesh(new THREE.BoxGeometry(TW, TT, TD), [side, side, new THREE.MeshLambertMaterial({ map: planks }), M('#2a1d14'), side, side]);
+  table.position.copy(V3(500, 390, -0.06 - TT / 2)); table.receiveShadow = true; board.add(table);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) board.add(mesh(new THREE.BoxGeometry(.5, 5.1, .5), '#3b2a1c', V3(500 + sx * (TW / 2 - .5) * 100, 390 + sz * (TD / 2 - .5) * 100, -2.9)));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), M('#241811')); floor.rotation.x = -Math.PI / 2; floor.position.y = -5.45; floor.receiveShadow = true; board.add(floor);
   board.add(mesh(new THREE.BoxGeometry(MAP_W * .01 + .06, 0.06, MAP_H * .01 + .06), '#3b2a1c', V3(MAP_X + MAP_W / 2, MAP_Y + MAP_H / 2, -0.03)));
   const paint = new THREE.TextureLoader().load(INK_BOARD[m.key]); paint.anisotropy = 8;
   const top = new THREE.Mesh(new THREE.PlaneGeometry(MAP_W * .01, MAP_H * .01), new THREE.MeshLambertMaterial({ map: paint }));
@@ -127,13 +138,98 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
   const pick = (e: MouseEvent) => { const b = cv.getBoundingClientRect(); ptr.set((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1); ray.setFromCamera(ptr, camera); const h = ray.intersectObjects(tops)[0]; return h ? (h.object.userData.r as number) : null; };
   const onClick = (e: MouseEvent) => { if (onDrag()) return; const r = pick(e); if (r !== null) onPick(r); };
   const onMove = (e: MouseEvent) => { const r = pick(e); cv.style.cursor = r !== null && rings[r].visible ? 'pointer' : 'grab'; };
-  const onWheel = (e: WheelEvent) => { e.preventDefault(); view.zoom = Math.min(2.6, Math.max(0.75, view.zoom * Math.exp(-e.deltaY * 0.0015))); placeCamera(); };
+  const onWheel = (e: WheelEvent) => { e.preventDefault(); view.zoom = Math.min(2.6, Math.max(0.55, view.zoom * Math.exp(-e.deltaY * 0.0015))); placeCamera(); };
   cv.addEventListener('click', onClick); cv.addEventListener('pointermove', onMove); cv.addEventListener('wheel', onWheel, { passive: false });
   const resize = () => { const w = cv.clientWidth, h = cv.clientHeight; if (w && h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); } };
   const ro = new ResizeObserver(resize); ro.observe(cv); resize();
+  // Battle dice: rounded wooden cubes in each side's color with carved pips. They are thrown in beside the clearing,
+  // bounce twice and tumble to land on the rolled face; hits get a red ring once they settle.
+  const dieGeo = new RoundedBoxGeometry(.24, .24, .24, 3, .045), dieMats: Partial<Record<Faction, THREE.Material[]>> = {};
+  const FACE = [3, 4, 1, 6, 2, 5]; // box face order +x -x +y -y +z -z; opposite faces sum to 7
+  const PIPS: Record<number, number[][]> = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]] };
+  const dieFace = (col: string, v: number) => {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!;
+    g.fillStyle = col; g.fillRect(0, 0, 128, 128);
+    g.globalAlpha = .12; g.strokeStyle = '#2a1a12'; g.lineWidth = 2; // wood grain
+    for (let y = 6; y < 128; y += 9) { g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(40, y + 4, 88, y - 4, 128, y + (y % 3)); g.stroke(); }
+    g.globalAlpha = 1;
+    for (const [px, py] of PIPS[v]) {
+      const x = 32 + px * 32, y = 32 + py * 32;
+      g.fillStyle = '#fff6e3'; g.beginPath(); g.arc(x + 1.5, y + 2, 12, 0, 7); g.fill(); // carved lip catching light
+      g.fillStyle = '#2a1a12'; g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill();
+    }
+    return new THREE.CanvasTexture(c);
+  };
+  const dieMat = (f: Faction) => dieMats[f] ||= FACE.map(v => new THREE.MeshLambertMaterial({ map: dieFace(E.FACTIONS[f].color, v) }));
+  const hitMat = new THREE.MeshBasicMaterial({ color: '#d33a2c', transparent: true });
+  // Each roll is a real rigid-body throw: simulated up front with cannon-es (dice bounce off the board and each other
+  // until they come to rest), recorded, then played back. The visible die is turned inside its body by a cube symmetry
+  // so the face that physically ends on top shows the rolled number; that turn changes nothing about the physics.
+  const DIE = .24, G = 60, HZ = 120; // a die is ~1.6 cm in world units, so gravity is scaled to match
+  const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+  const NORMALS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(v => new THREE.Vector3(...v)); // box face order
+  type Die = { obj: THREE.Group; ring: THREE.Mesh | null; frames: Float32Array; n: number; t0: number; k: number; end: number };
+  let dice: Die[] = [];
+  const clearDice = () => { for (const d of dice) { board.remove(d.obj); if (d.ring) board.remove(d.ring); } dice = []; };
+  const simulate = (throws: { pos: THREE.Vector3; vel: THREE.Vector3; ang: THREE.Vector3; quat: THREE.Quaternion }[]) => {
+    const w = new CANNON.World({ gravity: new CANNON.Vec3(0, -G, 0), allowSleep: true });
+    const dm = new CANNON.Material(), gm = new CANNON.Material();
+    w.addContactMaterial(new CANNON.ContactMaterial(dm, gm, { friction: .5, restitution: .35 }));
+    w.addContactMaterial(new CANNON.ContactMaterial(dm, dm, { friction: .15, restitution: .45 }));
+    const ground = new CANNON.Body({ mass: 0, material: gm, shape: new CANNON.Plane() }); ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0); w.addBody(ground);
+    const V = (v: THREE.Vector3) => new CANNON.Vec3(v.x, v.y, v.z);
+    const bodies = throws.map(t => {
+      const b = new CANNON.Body({ mass: 1, material: dm, shape: new CANNON.Box(new CANNON.Vec3(DIE / 2, DIE / 2, DIE / 2)), position: V(t.pos), velocity: V(t.vel), angularVelocity: V(t.ang),
+        quaternion: new CANNON.Quaternion(t.quat.x, t.quat.y, t.quat.z, t.quat.w), linearDamping: .05, angularDamping: .08, sleepSpeedLimit: .12, sleepTimeLimit: .25 });
+      w.addBody(b); return b;
+    });
+    const frames: number[][] = bodies.map(() => []);
+    for (let i = 0; i < HZ * 4; i++) { // ponytail: capped at 4 s of throw; a die still moving then just stops there
+      w.step(1 / HZ);
+      bodies.forEach((b, j) => frames[j].push(b.position.x, b.position.y, b.position.z, b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w));
+      if (bodies.every(b => b.sleepState === CANNON.Body.SLEEPING)) break;
+    }
+    return bodies.map((b, j) => ({ b, frames: new Float32Array(frames[j]) }));
+  };
+  const animDice = (now: number) => {
+    for (const d of dice) {
+      const i = Math.min(d.n - 1, Math.max(0, Math.floor((now - d.t0) / (1000 * d.k) * HZ))) * 7, f = d.frames;
+      d.obj.position.set(f[i], f[i + 1], f[i + 2]); d.obj.quaternion.set(f[i + 3], f[i + 4], f[i + 5], f[i + 6]);
+      if (d.ring) d.ring.visible = i === (d.n - 1) * 7;
+      const fade = Math.min(1, Math.max(0, (d.end - now) / 300)); d.obj.scale.setScalar(Math.max(.001, fade)); d.ring?.scale.setScalar(Math.max(.001, fade));
+    }
+    if (dice.length && now > Math.max(...dice.map(d => d.end))) clearDice();
+  };
   const s: Scene3D = {
     board, rings, ringOn: R.map(() => ({ on: false, dest: false, sel: false })), pieces: new Map(), make,
     project(r) { const v = V3(R[r].x, R[r].y, .1).project(camera), b = cv.getBoundingClientRect(), x = b.left + (v.x + 1) / 2 * b.width, y = b.top + (1 - v.y) / 2 * b.height, k = 70 * view.zoom; return new DOMRect(x - k, y - k * .7, k * 2, k * 1.4); },
+    roll(b, k) {
+      clearDice();
+      const c = R[b.region], now = performance.now(), defNeed = b.def === 'badger' ? 3 : 4, end = now + (DICE_MS + 2400) * k;
+      // each side throws its handful from the camera side toward a spot below the clearing (kept on the board)
+      const sides = [[b.att, b.attRolls, 4, -1], [b.def, b.defRolls, defNeed, 1]] as const, ups: { f: Faction; v: number; need: number }[] = [], throws = [];
+      for (const [f, rolls, need, dir] of sides) {
+        const aim = V3(Math.min(MAP_X + MAP_W - 90, Math.max(MAP_X + 90, c.x + dir * 60)), Math.min(MAP_Y + MAP_H - 50, c.y + 120)), hand = aim.clone().add(new THREE.Vector3(rnd(-.4, .4), rnd(1, 1.5), rnd(.5, .8)));
+        for (const [i, v] of rolls.entries()) {
+          ups.push({ f, v, need });
+          const pos = hand.clone().add(new THREE.Vector3((i - (rolls.length - 1) / 2) * .28 + rnd(-.04, .04), rnd(0, .15), rnd(-.06, .06)));
+          const vel = aim.clone().sub(pos).setY(0).multiplyScalar(rnd(1.2, 1.8)).setY(rnd(-1, 2));
+          throws.push({ pos, vel, ang: new THREE.Vector3(rnd(-18, 18), rnd(-18, 18), rnd(-18, 18)), quat: new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(0, 7), rnd(0, 7), rnd(0, 7))) });
+        }
+      }
+      simulate(throws).forEach(({ b: body, frames }, j) => {
+        const { f, v, need } = ups[j], n = frames.length / 7, q = body.quaternion;
+        // which of the body's own axes ends up pointing at the sky
+        const upLocal = new THREE.Vector3(0, 1, 0).applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w).invert());
+        const top = NORMALS.reduce((a, nrm) => (nrm.dot(upLocal) > a.dot(upLocal) ? nrm : a));
+        const mesh = new THREE.Mesh(dieGeo, dieMat(f)); mesh.castShadow = true; mesh.receiveShadow = true;
+        mesh.quaternion.setFromUnitVectors(NORMALS[FACE.indexOf(v)], top);
+        const obj = new THREE.Group(); obj.add(mesh); board.add(obj);
+        let ring: THREE.Mesh | null = null;
+        if (v >= need) { ring = new THREE.Mesh(new THREE.TorusGeometry(.19, .018, 8, 40), hitMat); ring.rotation.x = -Math.PI / 2; ring.position.set(body.position.x, .006, body.position.z); ring.visible = false; board.add(ring); }
+        dice.push({ obj, ring, frames, n, t0: now, k, end });
+      });
+    },
   };
   let raf = 0;
   const loop = (now: number) => {
@@ -143,6 +239,7 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
       p.obj.scale.setScalar(Math.max(0.001, sc * p.size));
       if (p.dying && t >= 1) { board.remove(p.obj); s.pieces.delete(k); }
     }
+    animDice(now);
     rings.forEach((g, i) => { const st = s.ringOn[i]; (g.material as THREE.MeshBasicMaterial).opacity = st.dest ? .55 + .45 * Math.sin(now / 160) : 1; });
     renderer.render(scene, camera);
   };
@@ -151,7 +248,7 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
   const dispose = () => {
     cancelAnimationFrame(raf); ro.disconnect();
     cv.removeEventListener('click', onClick); cv.removeEventListener('pointermove', onMove); cv.removeEventListener('wheel', onWheel);
-    scene.traverse(x => { const mm = x as THREE.Mesh; mm.geometry?.dispose(); const mat = mm.material as THREE.Material & { map?: THREE.Texture }; mat?.map?.dispose(); mat?.dispose?.(); });
+    scene.traverse(x => { const mm = x as THREE.Mesh; mm.geometry?.dispose(); for (const mat of ([] as (THREE.Material & { map?: THREE.Texture })[]).concat(mm.material as never ?? [])) { mat.map?.dispose(); mat.dispose?.(); } });
     renderer.dispose();
   };
   return { s, pan, dispose };
@@ -217,6 +314,10 @@ export default function Board3D() {
       s.board.add(obj); s.pieces.set(k, { obj, t0: now, size: w.size });
     }
   });
+
+  // battle dice roll onto the board beside the clearing
+  const battle = useGame(s => s.battle), k = useGame(s => (s.mode === 'solo' ? { slow: 1.7, normal: 1, fast: 0.5 }[s.speed] : 1));
+  useEffect(() => { if (battle) api.current?.s.roll(battle, k); }, [battle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the popup follows a clearing on screen through a virtual anchor
   const anchor = useMemo(() => (sel === null ? null : { getBoundingClientRect: () => api.current?.s.project(sel) ?? new DOMRect() }), [sel, ready]);

@@ -12,6 +12,8 @@ export interface FeedItem { id: number; f: Faction | null; text: string }
 // Critters in the air during a move: where each one starts and lands, plus the token keys to hide until they land.
 export interface Flight { id: number; f: Faction; ms: number; paths: { sx: number; sy: number; dx: number; dy: number }[]; leaving: Set<string>; landing: Set<string> }
 export const FLIGHT_MS = 850, FLIGHT_STAGGER = 70;
+// In 3D, battle dice tumble for this long before the battle popup shows.
+export const DICE_MS = 2000;
 function makeFlight(prev: State, next: State, f: Faction, from: number, to: number, n: number, ms: number): Flight {
   const a = tokenLayout(prev, from).filter(t => t.f === f), b = tokenLayout(next, to).filter(t => t.f === f);
   const before = new Set(tokenLayout(prev, to).filter(t => t.f === f).map(t => t.key));
