@@ -7,7 +7,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import * as CANNON from 'cannon-es';
 import { E, MAP, type Battle, type Faction, type MapDef } from '../game/engine';
 import { MAP_H, MAP_W, MAP_X, MAP_Y, PALETTES, slotPos, tokenLayout } from '../game/board';
-import { DICE_MS, myActions, useGame } from '../game/store';
+import { DICE_MS, myActions, useGame, type TurnPhase } from '../game/store';
 import { ClearingPopup } from './ClearingPopup';
 import { INK_BOARD } from '../game/ink';
 import planksUrl from '../assets/ink/table/planks.webp';
@@ -42,6 +42,7 @@ interface Scene3D {
   pieces: Map<string, { obj: THREE.Object3D; t0: number; size: number; dying?: boolean }>;
   make: { critter(f: Faction): THREE.Group; building(f: Faction): THREE.Group; flag(f: Faction): THREE.Group; count(n: number): THREE.Group };
   project(r: number): DOMRect;
+  setTime(t: TurnPhase): void;
   roll(b: Battle, k: number): void;
 }
 
@@ -56,7 +57,7 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
   const view = { x: 0, z: 0.3, zoom: 0.9 }; // pulled back a little so the board clears the stats bar and the hand
   const placeCamera = () => { camera.position.set(view.x, 9.7 / view.zoom, 8.0 / view.zoom + view.z); camera.lookAt(view.x, 0, 0.5 + view.z); };
   placeCamera();
-  scene.add(new THREE.HemisphereLight('#fff4e0', '#7a6d5c', 0.58));
+  const hemi = new THREE.HemisphereLight('#fff4e0', '#7a6d5c', 0.58); scene.add(hemi);
   const sun = new THREE.DirectionalLight('#fff0d8', 0.62); sun.position.set(-5, 10, 6); sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 6, bottom: -6, near: 1, far: 30 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008;
   scene.add(sun);
@@ -200,9 +201,27 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
     }
     if (dice.length && now > Math.max(...dice.map(d => d.end))) clearDice();
   };
+  // Time of day: a low warm sun from the east at dawn, high white light by day, a low orange sun from the west under a
+  // violet sky at dusk. The scene eases toward the current preset, so the shadows swing and lengthen as the turn turns.
+  type Light = { sky: THREE.Color; ground: THREE.Color; hemi: number; sunC: THREE.Color; sunI: number; pos: THREE.Vector3; bg: THREE.Color };
+  const L = (sky: string, ground: string, h: number, sunC: string, sunI: number, pos: number[], bg: string): Light =>
+    ({ sky: new THREE.Color(sky), ground: new THREE.Color(ground), hemi: h, sunC: new THREE.Color(sunC), sunI, pos: new THREE.Vector3(...pos), bg: new THREE.Color(bg) });
+  const LIGHTS: Record<TurnPhase, Light> = {
+    dawn: L('#ffdcc8', '#7a6a86', .6, '#ffb784', .85, [-8, 6.5, 4], '#2b1d20'),
+    day: L('#fff4e0', '#7a6d5c', .58, '#fff0d8', .62, [-5, 10, 6], '#241811'),
+    dusk: L('#b4a2dc', '#5a4258', .55, '#ff8a4c', .8, [8, 6, 3], '#160e12'),
+  };
+  let light = LIGHTS.day, lastT = 0;
+  const easeLight = (now: number) => {
+    const a = 1 - Math.exp(-(now - (lastT || now)) / 350); lastT = now;
+    hemi.color.lerp(light.sky, a); hemi.groundColor.lerp(light.ground, a); hemi.intensity += (light.hemi - hemi.intensity) * a;
+    sun.color.lerp(light.sunC, a); sun.intensity += (light.sunI - sun.intensity) * a; sun.position.lerp(light.pos, a);
+    (scene.background as THREE.Color).lerp(light.bg, a);
+  };
   const s: Scene3D = {
     board, rings, ringOn: R.map(() => ({ on: false, dest: false, sel: false })), pieces: new Map(), make,
     project(r) { const v = V3(R[r].x, R[r].y, .1).project(camera), b = cv.getBoundingClientRect(), x = b.left + (v.x + 1) / 2 * b.width, y = b.top + (1 - v.y) / 2 * b.height, k = 70 * view.zoom; return new DOMRect(x - k, y - k * .7, k * 2, k * 1.4); },
+    setTime(t) { light = LIGHTS[t]; },
     roll(b, k) {
       clearDice();
       const c = R[b.region], now = performance.now(), defNeed = b.def === 'badger' ? 3 : 4, end = now + (DICE_MS + 2400) * k;
@@ -239,7 +258,7 @@ function build(cv: HTMLCanvasElement, m: MapDef, onPick: (r: number) => void, on
       p.obj.scale.setScalar(Math.max(0.001, sc * p.size));
       if (p.dying && t >= 1) { board.remove(p.obj); s.pieces.delete(k); }
     }
-    animDice(now);
+    animDice(now); easeLight(now);
     rings.forEach((g, i) => { const st = s.ringOn[i]; (g.material as THREE.MeshBasicMaterial).opacity = st.dest ? .55 + .45 * Math.sin(now / 160) : 1; });
     renderer.render(scene, camera);
   };
@@ -314,6 +333,10 @@ export default function Board3D() {
       s.board.add(obj); s.pieces.set(k, { obj, t0: now, size: w.size });
     }
   });
+
+  // lighting follows the current player's dawn, day and dusk (Settings can turn it off)
+  const tp = useGame(s => s.turnPhase), lightOn = useGame(s => s.light);
+  useEffect(() => { api.current?.s.setTime(lightOn ? tp : 'day'); }, [tp, lightOn, ready]);
 
   // battle dice roll onto the board beside the clearing
   const battle = useGame(s => s.battle), k = useGame(s => (s.mode === 'solo' ? { slow: 1.7, normal: 1, fast: 0.5 }[s.speed] : 1));

@@ -23,6 +23,7 @@ function resources(st: State, p: Player): React.ReactNode[] {
 
 export function Hud() {
   const game = useGame(s => s.game)!, quit = useGame(s => s.quit), setGuide = useGame(s => s.setGuide), mode = useGame(s => s.mode);
+  const look3d = useGame(s => s.look === '3d'), light = useGame(s => s.light), setLight = useGame(s => s.setLight);
   return (
     <div className="hud">
       <button className="brand" onClick={() => { if (confirm('Leave this game?')) quit(); }} title="Leave game"><Logo /></button>
@@ -52,6 +53,7 @@ export function Hud() {
         <div id="settings" popover="auto" className="popup settings">
           {mode === 'solo' && <><h3>AI speed</h3><Speed /></>}
           <h3>Style</h3><LookSwitch />
+          {look3d && <label className="check"><input type="checkbox" checked={light} onChange={e => setLight(e.target.checked)} /> Dawn, day &amp; dusk lighting</label>}
         </div>
         <button className="help" aria-label="How to play" title="How to play" onClick={() => setGuide(true)}>?</button>
       </div>

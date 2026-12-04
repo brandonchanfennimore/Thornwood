@@ -213,6 +213,7 @@ button:focus-visible, .card:focus-visible, .clr:focus-visible { outline: 3px sol
 .settings { position: fixed; inset: 56px 12px auto auto; margin: 0; padding: 12px 14px; display: none; flex-direction: column; gap: 6px; min-width: 200px; }
 .settings:popover-open { display: flex; }
 .settings h3 { font-size: 14px; }
+.settings .check { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
 .help { width: 40px; height: 40px; padding: 0; border-radius: 50%; font: 800 20px var(--display); }
 button.link { border: 0; box-shadow: none; background: none; padding: 0; color: var(--accent); font-weight: 700; text-decoration: underline; }
 button.link:active { transform: none; }
